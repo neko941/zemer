@@ -14,6 +14,7 @@ use dsf::{DsfDecoder, DsfEncoder};
 use flac::{FlacDecoder, FlacEncoder, OggFlacDecoder, OggFlacEncoder};
 use g711::G711Encoding;
 use ogg::OggPacketReader;
+use opus::OpusDecoder;
 use raw_pcm::{RawPcmDecoder, RawPcmEncoder, RawPcmFormat};
 use resample::StreamingResampler;
 use vorbis::{VorbisDecoder, VorbisEncoder};
@@ -1240,7 +1241,7 @@ pub(super) fn open_decoder(
             au_annotation: None,
         })
     } else if is_ogg {
-        let is_vorbis = {
+        let (is_vorbis, is_opus) = {
             let mut packets = OggPacketReader::new(&mut file);
             let packet = packets
                 .next_packet()
@@ -1248,7 +1249,10 @@ pub(super) fn open_decoder(
                 .ok_or_else(|| {
                     cli_audio_error(AudioError::InvalidFormat("empty Ogg stream"), path)
                 })?;
-            packet.bytes.starts_with(b"\x01vorbis")
+            (
+                packet.bytes.starts_with(b"\x01vorbis"),
+                packet.bytes.starts_with(b"OpusHead"),
+            )
         };
         file.seek(SeekFrom::Start(0))
             .map_err(|error| cli_audio_error(error.into(), path))?;
@@ -1257,6 +1261,19 @@ pub(super) fn open_decoder(
             Ok(AudioInput {
                 decoder: Box::new(decoder),
                 format: "ogg-vorbis",
+                container: None,
+                aiff_comments: None,
+                aiff_markers: None,
+                aiff_instrument: None,
+                aiff_audio_recording: None,
+                aiff_id3_tag: None,
+                au_annotation: None,
+            })
+        } else if is_opus {
+            let decoder = OpusDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
+            Ok(AudioInput {
+                decoder: Box::new(decoder),
+                format: "ogg-opus",
                 container: None,
                 aiff_comments: None,
                 aiff_markers: None,

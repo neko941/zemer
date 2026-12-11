@@ -828,3 +828,44 @@ Both files are generated test data with no third-party audio content.
 |---|---|
 | `caf/ffmpeg-1.0-s16be.caf` | `cac875ac6419ede2a75b5f7e65100dacb65b7139eaae86a982f88219825d1176` |
 | `caf/oracle.s16le` | `e3fdb4f17ac761ce4250a30b31ac6e16931a98803c8ce44a08e26f047d9f806c` |
+
+# Opus reference vectors
+
+The `opus/` files are short synthetic Ogg Opus streams written by FFmpeg 6.1.1
+with libopus 1.4 in its low-delay (CELT-only) mode, and the expected output of
+the libopus 1.4 decoder for each. They contain generated tones, noise and
+clicks, with no third-party audio content.
+
+| Stream | Channels | Packet | Bitrate | Covers |
+|---|---|---|---|---|
+| `opus-celt-mono-20ms.opus` | 1 | 20 ms | 32 kbit/s | A 0.51 s chirp, so the final page trims a partial packet |
+| `opus-celt-stereo-2_5ms.opus` | 2 | 2.5 ms | 96 kbit/s | Clicks and noise, short blocks and stereo coding |
+| `opus-celt-5_1-20ms.opus` | 6 | 20 ms | 192 kbit/s | Mapping family 1: four streams, two coupled |
+
+They were made with commands of this form:
+
+```sh
+ffmpeg -f lavfi -i "aevalsrc=...:s=48000" -t 0.51 -c:a libopus \
+  -application lowdelay -b:a 32k -frame_duration 20 opus-celt-mono-20ms.opus
+python3 tests/scripts/decode_libopus_reference.py opus-celt-mono-20ms.opus \
+  opus-celt-mono-20ms.f32 opus-celt-mono-20ms.ranges
+```
+
+`decode_libopus_reference.py` drives the system libopus through ctypes as a
+test oracle only. Each `.f32` file holds the playable float32 little-endian
+output: pre-skip removed, the end trimmed to the final granule position, the
+header gain applied, and family 1 channels in WAVE order. Each `.ranges` file
+lists libopus's final range coder state after every packet; zemer must match
+it exactly, which shows that every symbol was decoded the same way.
+
+| File | SHA-256 |
+|---|---|
+| `opus/opus-celt-mono-20ms.opus` | `37c50af986b57da5053afed17fb1c94ed0267d0316c68489dff7c34398003ba3` |
+| `opus/opus-celt-mono-20ms.f32` | `a55dd29cf3f53a40b9080b4d67199ad4d125ed5674a1baae67fef82d45d09d55` |
+| `opus/opus-celt-mono-20ms.ranges` | `08c56cabddf0f178960178866ed19aff1b5de3d3f49b1320a22f236aa42ee1c1` |
+| `opus/opus-celt-stereo-2_5ms.opus` | `6b81a24a1ed8ddeb7d31a14313449a05eef23e86d1c46fdc9b58599784beac3d` |
+| `opus/opus-celt-stereo-2_5ms.f32` | `52cc5a5237c7438ca83afede4409803308311059318757504cb8f1b86b23d088` |
+| `opus/opus-celt-stereo-2_5ms.ranges` | `d2a0fd73e5e9f599276decef4ac35feffb9af09d6394000b13be5718f204ba0e` |
+| `opus/opus-celt-5_1-20ms.opus` | `3e5d5b0a47ea1b91d4a6efa459df4bc15ce1e6fb5235c5d38cefa5b4543c92e9` |
+| `opus/opus-celt-5_1-20ms.f32` | `33f93f51afff76cfafc47e9752b5f89385aed5c903e38ad6073822952e48cf1c` |
+| `opus/opus-celt-5_1-20ms.ranges` | `6887dd3a66d95243a7381ad4aac49a782527497c76c4df376878b417680e1a74` |

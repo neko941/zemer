@@ -565,6 +565,45 @@ fn inspect_ogg_flac_by_container_signature() {
 }
 
 #[test]
+fn inspect_and_convert_ogg_opus() {
+    let input_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/opus/opus-celt-5_1-20ms.opus");
+    let output_path = temporary_path();
+    let output = Command::new(cli_path())
+        .args(["inspect", "--json"])
+        .arg(&input_path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let inspected = String::from_utf8(output.stdout).unwrap();
+    assert!(inspected.contains(r#""format":"ogg-opus""#), "{inspected}");
+    assert!(
+        inspected.contains(r#""channels":6,"speaker_mask":63"#),
+        "{inspected}"
+    );
+    assert!(inspected.contains(r#""frames":12000"#), "{inspected}");
+    let converted = Command::new(cli_path())
+        .args(["convert", "--format", "pcm_i16"])
+        .arg(&input_path)
+        .arg(&output_path)
+        .output()
+        .unwrap();
+    assert!(
+        converted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&converted.stderr)
+    );
+    let decoder = wav::WavDecoder::new(File::open(&output_path).unwrap()).unwrap();
+    assert_eq!(decoder.spec().channels(), 6);
+    assert_eq!(decoder.spec().speaker_mask(), Some(0x3F));
+    let _ = fs::remove_file(&output_path);
+}
+
+#[test]
 fn convert_ogg_flac_to_wav_keeps_supported_tags_and_skips_other_comments() {
     let input_path = temporary_path().with_extension("oga");
     let output_path = temporary_path();
