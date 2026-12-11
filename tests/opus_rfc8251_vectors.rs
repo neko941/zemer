@@ -52,6 +52,6 @@ fn rfc8251_packet_framing_matches_baseline() {
         }
     }
 
-    assert_eq!(accepted, 16_982, "accepted packet count changed");
-    assert_eq!(rejected, 3_093, "rejected packet count changed");
+    assert_eq!(accepted, 20_075, "accepted packet count changed");
+    assert_eq!(rejected, 0, "every conformance packet is valid");
 }

@@ -191,12 +191,12 @@ impl<'a> OpusPacket<'a> {
             3 => {
                 let control = *packet.get(cursor).ok_or(PacketError::Truncated)?;
                 cursor += 1;
-                let frame_count = usize::from(control >> 2);
+                let frame_count = usize::from(control & 0x3F);
                 if frame_count == 0 {
                     return Err(PacketError::InvalidFrameCount);
                 }
                 check_duration(toc, frame_count)?;
-                let padding = if control & 0x02 != 0 {
+                let padding = if control & 0x40 != 0 {
                     read_padding_size(packet, &mut cursor)?
                 } else {
                     0
@@ -209,7 +209,7 @@ impl<'a> OpusPacket<'a> {
                 sizes
                     .try_reserve_exact(frame_count)
                     .map_err(|_| PacketError::AllocationFailed)?;
-                if control & 0x01 == 0 {
+                if control & 0x80 == 0 {
                     let size = read_frame_size(packet, &mut cursor)?;
                     check_frame_size(size)?;
                     sizes.resize(frame_count, size);
@@ -323,7 +323,7 @@ fn parse_code3<'a>(
     frames: &mut Vec<&'a [u8]>,
 ) -> Result<(), PacketError> {
     let control = *packet.get(1).ok_or(PacketError::Truncated)?;
-    let frame_count = usize::from(control >> 2);
+    let frame_count = usize::from(control & 0x3F);
     if frame_count == 0 {
         return Err(PacketError::InvalidFrameCount);
     }
@@ -336,7 +336,7 @@ fn parse_code3<'a>(
     }
 
     let mut cursor = 2;
-    let padding_bytes = if control & 0x02 != 0 {
+    let padding_bytes = if control & 0x40 != 0 {
         read_padding_size(packet, &mut cursor)?
     } else {
         0
@@ -350,7 +350,7 @@ fn parse_code3<'a>(
         .try_reserve_exact(frame_count)
         .map_err(|_| PacketError::AllocationFailed)?;
 
-    if control & 0x01 == 0 {
+    if control & 0x80 == 0 {
         let payload_bytes = data_end - cursor;
         if payload_bytes % frame_count != 0 {
             return Err(PacketError::InvalidFrameLayout);
@@ -502,10 +502,10 @@ mod tests {
         let code2 = OpusPacket::parse(&[0x82, 2, 1, 2, 3]).unwrap();
         assert_eq!(code2.frames, [&[1, 2][..], &[3][..]]);
 
-        let code3_cbr = OpusPacket::parse(&[0x83, 8, 1, 2, 3, 4]).unwrap();
+        let code3_cbr = OpusPacket::parse(&[0x83, 0x02, 1, 2, 3, 4]).unwrap();
         assert_eq!(code3_cbr.frames, [&[1, 2][..], &[3, 4][..]]);
 
-        let code3_vbr = OpusPacket::parse(&[0x83, 9, 2, 1, 2, 3]).unwrap();
+        let code3_vbr = OpusPacket::parse(&[0x83, 0x82, 2, 1, 2, 3]).unwrap();
         assert_eq!(code3_vbr.frames, [&[1, 2][..], &[3][..]]);
     }
 
@@ -525,12 +525,12 @@ mod tests {
         assert_eq!(consumed, 6);
 
         let (code3_cbr, consumed) =
-            OpusPacket::parse_self_delimited(&[0x83, 8, 2, 10, 11, 12, 13, 99]).unwrap();
+            OpusPacket::parse_self_delimited(&[0x83, 0x02, 2, 10, 11, 12, 13, 99]).unwrap();
         assert_eq!(code3_cbr.frames(), &[&[10, 11][..], &[12, 13][..]]);
         assert_eq!(consumed, 7);
 
         let (code3_vbr, consumed) =
-            OpusPacket::parse_self_delimited(&[0x83, 9, 1, 2, 10, 11, 12, 99]).unwrap();
+            OpusPacket::parse_self_delimited(&[0x83, 0x82, 1, 2, 10, 11, 12, 99]).unwrap();
         assert_eq!(code3_vbr.frames(), &[&[10][..], &[11, 12][..]]);
         assert_eq!(consumed, 7);
     }
@@ -538,7 +538,7 @@ mod tests {
     #[test]
     fn self_delimited_code3_consumes_declared_padding() {
         let (packet, consumed) =
-            OpusPacket::parse_self_delimited(&[0x83, 10, 2, 1, 10, 11, 12, 13, 99]).unwrap();
+            OpusPacket::parse_self_delimited(&[0x83, 0x42, 2, 1, 10, 11, 12, 13, 99]).unwrap();
         assert_eq!(packet.frames(), &[&[10][..], &[11][..]]);
         assert_eq!(consumed, 8);
     }
@@ -581,10 +581,10 @@ mod tests {
         assert_eq!(parsed.frames[0].len(), 252);
         assert_eq!(parsed.frames[1], [9]);
 
-        let padded = OpusPacket::parse(&[0x83, 6, 2, 8, 9, 0xaa, 0xbb]).unwrap();
+        let padded = OpusPacket::parse(&[0x83, 0x41, 2, 8, 9, 0xaa, 0xbb]).unwrap();
         assert_eq!(padded.frames, [&[8, 9][..]]);
 
-        let mut long_padding = vec![0x83, 6, 255, 255, 2, 0x42];
+        let mut long_padding = vec![0x83, 0x41, 255, 255, 2, 0x42];
         long_padding.extend([0xcc; 510]);
         let padded = OpusPacket::parse(&long_padding).unwrap();
         assert_eq!(padded.frames, [&[0x42][..]]);
@@ -606,11 +606,11 @@ mod tests {
             &[0x81, 1][..],
             &[0x82][..],
             &[0x82, 252][..],
-            &[0x83, 0][..],
-            &[0x83, 1][..],
-            &[0x83, 2, 5][..],
-            &[0x83, 9, 3, 1, 2][..],
-            &[0x83, 0xF9][..],
+            &[0x83, 0x00][..],
+            &[0x83, 0x80][..],
+            &[0x83, 0x40, 5][..],
+            &[0x83, 0x82, 3, 1, 2][..],
+            &[0x83, 0xBE][..],
         ] {
             assert!(OpusPacket::parse(invalid).is_err(), "{invalid:?}");
         }
@@ -622,14 +622,14 @@ mod tests {
 
     #[test]
     fn packet_code_duration_is_bounded_to_120_ms() {
-        let mut packet = vec![0xf3, 49 << 2];
+        let mut packet = vec![0xf3, 49];
         packet.extend([0; 49]);
         assert_eq!(
             OpusPacket::parse(&packet),
             Err(PacketError::DurationTooLong)
         );
         assert_eq!(
-            OpusPacket::parse(&[0x83, 8, 0, 0]),
+            OpusPacket::parse(&[0x83, 0x02, 0, 0]),
             Ok(OpusPacket {
                 toc: Toc::parse(0x83),
                 frames: vec![&[0][..], &[0][..]],
