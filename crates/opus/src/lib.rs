@@ -5,17 +5,12 @@
 
 #[allow(dead_code)]
 mod celt;
+#[cfg(test)]
+mod celt_fixture_test;
 #[allow(dead_code)]
-mod frame;
+mod ec;
 mod ogg;
 mod packet;
-#[allow(dead_code)]
-mod postfilter;
-#[allow(dead_code)]
-mod pvq;
-// These primitives are staged for the decoder frame pipeline.
-#[allow(dead_code)]
-mod range;
 mod stream;
 
 pub use ogg::{OpusHead, OpusHeadError, OpusTags, OpusTagsError};
