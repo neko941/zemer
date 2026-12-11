@@ -30,7 +30,7 @@ const HISTORY: usize = COMBFILTER_MAXPERIOD + 4;
 /// Output is produced in the signal scale of a 16-bit PCM encoder.
 const SIG_SCALE: f32 = 32_768.0;
 
-fn window() -> &'static [f32; OVERLAP] {
+pub(crate) fn window() -> &'static [f32; OVERLAP] {
     static WINDOW: OnceLock<[f32; OVERLAP]> = OnceLock::new();
     WINDOW.get_or_init(|| {
         let mut w = [0.0; OVERLAP];

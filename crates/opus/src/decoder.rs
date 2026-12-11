@@ -10,6 +10,7 @@ use zemer_core::{AudioDecoder, AudioError, AudioSpec, Metadata, PcmBuffer, Sampl
 use crate::celt::CeltDecoder;
 use crate::ec::EcDecoder;
 use crate::packet::{Bandwidth, Mode, OpusPacket, parse_multistream_packet};
+use crate::silk::{LostFlag, SilkControl, SilkDecoder};
 use crate::{OpusHead, OpusStreamReader};
 
 /// Largest packet duration Opus allows, in 48 kHz samples per channel.
@@ -20,12 +21,26 @@ fn packet_error(_: crate::PacketError) -> AudioError {
     AudioError::InvalidData("malformed Opus packet")
 }
 
+/// Frame sizes in 48 kHz samples: 20, 10, 5 and 2.5 ms.
+const F20: usize = 960;
+const F10: usize = 480;
+const F5: usize = 240;
+const F2_5: usize = 120;
+
 /// Decodes the packets of one Opus elementary stream to 48 kHz float PCM.
 #[derive(Clone)]
 pub struct OpusPacketDecoder {
     channels: usize,
     celt: CeltDecoder,
+    silk: SilkDecoder,
+    silk_control: SilkControl,
+    /// Parameters of the packet being decoded (`st->mode` and friends).
+    mode: Mode,
+    bandwidth: Bandwidth,
+    frame_size: usize,
+    stream_channels: usize,
     prev_mode: Option<Mode>,
+    prev_redundancy: bool,
     final_range: u32,
 }
 
@@ -40,7 +55,20 @@ impl OpusPacketDecoder {
         Ok(Self {
             channels,
             celt: CeltDecoder::new(channels),
+            silk: SilkDecoder::new(),
+            silk_control: SilkControl {
+                channels_api: channels,
+                channels_internal: channels,
+                api_sample_rate: 48_000,
+                internal_sample_rate: 16_000,
+                payload_size_ms: 20,
+            },
+            mode: Mode::Celt,
+            bandwidth: Bandwidth::Full,
+            frame_size: F2_5,
+            stream_channels: channels,
             prev_mode: None,
+            prev_redundancy: false,
             final_range: 0,
         })
     }
@@ -51,9 +79,9 @@ impl OpusPacketDecoder {
 
     /// Resets all inter-frame state, as after a seek.
     pub fn reset(&mut self) {
-        self.celt.reset();
-        self.prev_mode = None;
-        self.final_range = 0;
+        if let Ok(fresh) = Self::new(self.channels) {
+            *self = fresh;
+        }
     }
 
     /// Range coder state after the last decoded frame, as compared by the
@@ -75,23 +103,11 @@ impl OpusPacketDecoder {
         out: &mut Vec<f32>,
     ) -> Result<usize, AudioError> {
         let toc = packet.toc();
-        let mode = toc.mode();
-        if mode != Mode::Celt {
-            return Err(AudioError::Unsupported(
-                "SILK and hybrid Opus frames are not supported yet",
-            ));
-        }
-        let frame_size = usize::from(toc.frame_samples_48k);
-        let stream_channels = if toc.stereo { 2 } else { 1 };
-        let end_band = match toc.bandwidth() {
-            Bandwidth::Narrow => 13,
-            Bandwidth::Medium | Bandwidth::Wide => 17,
-            Bandwidth::Superwide => 19,
-            Bandwidth::Full => 21,
-        };
-        if self.prev_mode.is_some_and(|prev| prev != Mode::Celt) {
-            self.celt.reset();
-        }
+        self.mode = toc.mode();
+        self.bandwidth = toc.bandwidth();
+        self.frame_size = usize::from(toc.frame_samples_48k);
+        self.stream_channels = if toc.stereo { 2 } else { 1 };
+        let frame_size = self.frame_size;
         let start = out.len();
         let total = packet.frames().len() * frame_size * self.channels;
         out.try_reserve(total)
@@ -100,19 +116,11 @@ impl OpusPacketDecoder {
         for (index, frame) in packet.frames().iter().enumerate() {
             let offset = start + index * frame_size * self.channels;
             let target = &mut out[offset..offset + frame_size * self.channels];
-            self.celt.set_start_band(0);
-            self.celt.set_end_band(end_band);
-            if frame.is_empty() {
-                self.celt.decode_lost(frame_size, target);
-                self.final_range = 0;
-            } else {
-                let mut dec = EcDecoder::new(frame);
-                self.celt
-                    .decode(&mut dec, frame.len(), frame_size, stream_channels, target);
-                self.final_range = self.celt.final_range();
+            if let Err(error) = self.decode_frame(Some(frame), frame_size, target) {
+                out.truncate(start);
+                return Err(error);
             }
         }
-        self.prev_mode = Some(mode);
         Ok(packet.frames().len() * frame_size)
     }
 
@@ -126,11 +134,271 @@ impl OpusPacketDecoder {
                 .unwrap_or(120);
             let start = out.len();
             out.resize(start + size * self.channels, 0.0);
-            self.celt.decode_lost(size, &mut out[start..]);
-            remaining = remaining.saturating_sub(size);
+            let produced = self
+                .decode_frame(None, size, &mut out[start..])
+                .unwrap_or(size)
+                .clamp(1, size);
+            out.truncate(start + produced * self.channels);
+            remaining = remaining.saturating_sub(produced);
         }
         self.final_range = 0;
     }
+
+    fn end_band(&self) -> usize {
+        match self.bandwidth {
+            Bandwidth::Narrow => 13,
+            Bandwidth::Medium | Bandwidth::Wide => 17,
+            Bandwidth::Superwide => 19,
+            Bandwidth::Full => 21,
+        }
+    }
+
+    /// Decodes one Opus frame, or conceals one when `data` is missing or
+    /// shorter than two bytes (`opus_decode_frame` in RFC 6716). Returns the
+    /// samples per channel written to `pcm`. Translated from the RFC 6716
+    /// reference decoder (BSD license); see NOTICE.
+    fn decode_frame(
+        &mut self,
+        data: Option<&[u8]>,
+        mut frame_size: usize,
+        pcm: &mut [f32],
+    ) -> Result<usize, AudioError> {
+        let ch = self.channels;
+        let data = data.filter(|data| data.len() > 1);
+        if data.is_none() {
+            frame_size = frame_size.min(self.frame_size);
+        }
+        let (audiosize, mode) = match (data, self.prev_mode) {
+            (Some(_), _) => (self.frame_size, self.mode),
+            (None, Some(prev)) => (frame_size, prev),
+            (None, None) => {
+                pcm[..frame_size * ch].fill(0.0);
+                return Ok(frame_size);
+            }
+        };
+        if data.is_none() && frame_size > F20 && mode != Mode::Silk {
+            let mut done = 0;
+            while done < frame_size {
+                let size = F20.min(frame_size - done);
+                self.decode_frame(None, size, &mut pcm[done * ch..])?;
+                done += size;
+            }
+            return Ok(frame_size);
+        }
+
+        let mut pcm_transition = [0.0_f32; F5 * 2];
+        let mut transition = false;
+        if data.is_some() {
+            if let Some(prev) = self.prev_mode {
+                let to_celt = mode == Mode::Celt && prev != Mode::Celt && !self.prev_redundancy;
+                let from_celt = mode != Mode::Celt && prev == Mode::Celt;
+                if to_celt || from_celt {
+                    transition = true;
+                    if mode == Mode::Celt {
+                        self.decode_frame(None, F5.min(audiosize), &mut pcm_transition)?;
+                    }
+                }
+            }
+        }
+        if audiosize > frame_size {
+            return Err(AudioError::InvalidData("Opus frame larger than its packet"));
+        }
+        frame_size = audiosize;
+
+        let bytes = data.unwrap_or(&[]);
+        let mut dec = EcDecoder::new(bytes);
+        let mut pcm_silk = vec![0_i16; F10.max(frame_size) * ch];
+        if mode != Mode::Celt {
+            if self.prev_mode == Some(Mode::Celt) {
+                self.silk.reset();
+            }
+            self.silk_control.payload_size_ms = (audiosize / 48).max(10);
+            if data.is_some() {
+                self.silk_control.channels_internal = self.stream_channels;
+                self.silk_control.internal_sample_rate = match (mode, self.bandwidth) {
+                    (Mode::Silk, Bandwidth::Narrow) => 8_000,
+                    (Mode::Silk, Bandwidth::Medium) => 12_000,
+                    _ => 16_000,
+                };
+            }
+            let lost = if data.is_some() {
+                LostFlag::Normal
+            } else {
+                LostFlag::Lost
+            };
+            let mut decoded = 0;
+            while decoded < frame_size {
+                let first = decoded == 0;
+                let target = &mut pcm_silk[decoded * ch..];
+                match self
+                    .silk
+                    .decode(&mut dec, &self.silk_control, lost, first, target)
+                {
+                    Ok(n) if n > 0 => decoded += n,
+                    _ if lost == LostFlag::Lost => {
+                        target.fill(0);
+                        break;
+                    }
+                    _ => return Err(AudioError::InvalidData("invalid SILK frame in Opus packet")),
+                }
+            }
+        }
+
+        let mut len = bytes.len() as i64;
+        let mut redundancy = false;
+        let mut celt_to_silk = false;
+        let mut redundancy_bytes = 0_i64;
+        let hybrid = mode == Mode::Hybrid;
+        if mode != Mode::Celt
+            && data.is_some()
+            && i64::from(dec.tell()) + 17 + 20 * i64::from(hybrid) <= 8 * len
+        {
+            redundancy = if hybrid { dec.bit_logp(12) } else { true };
+            if redundancy {
+                celt_to_silk = dec.bit_logp(1);
+                redundancy_bytes = if hybrid {
+                    i64::from(dec.uint(256)) + 2
+                } else {
+                    len - ((i64::from(dec.tell()) + 7) >> 3)
+                };
+                len -= redundancy_bytes;
+                if len * 8 < i64::from(dec.tell()) {
+                    len = 0;
+                    redundancy_bytes = 0;
+                    redundancy = false;
+                }
+                dec.shrink_storage(redundancy_bytes as usize);
+            }
+        }
+        let start_band = if mode != Mode::Celt { 17 } else { 0 };
+        let end_band = self.end_band();
+        self.celt.set_end_band(end_band);
+        let stream_channels = self.stream_channels;
+        if redundancy {
+            transition = false;
+        }
+        if transition && mode != Mode::Celt {
+            self.decode_frame(None, F5.min(audiosize), &mut pcm_transition)?;
+        }
+
+        let len = len as usize;
+        let redundant = if redundancy {
+            &bytes[len..len + redundancy_bytes as usize]
+        } else {
+            &[][..]
+        };
+        let mut redundant_audio = [0.0_f32; F5 * 2];
+        let mut redundant_rng = 0;
+        if redundancy && celt_to_silk {
+            self.celt.set_start_band(0);
+            let mut rdec = EcDecoder::new(redundant);
+            self.celt.decode(
+                &mut rdec,
+                redundant.len(),
+                F5,
+                stream_channels,
+                &mut redundant_audio[..F5 * ch],
+            );
+            redundant_rng = self.celt.final_range();
+        }
+        self.celt.set_start_band(start_band);
+        if mode != Mode::Silk {
+            let celt_frame_size = F20.min(frame_size);
+            if self.prev_mode.is_some_and(|prev| prev != mode) && !self.prev_redundancy {
+                self.celt.reset();
+            }
+            self.celt.decode(
+                &mut dec,
+                len,
+                celt_frame_size,
+                stream_channels,
+                &mut pcm[..celt_frame_size * ch],
+            );
+        } else {
+            pcm[..frame_size * ch].fill(0.0);
+            if self.prev_mode == Some(Mode::Hybrid)
+                && !(redundancy && celt_to_silk && self.prev_redundancy)
+            {
+                self.celt.set_start_band(0);
+                let silence = [0xFF_u8, 0xFF];
+                let mut sdec = EcDecoder::new(&silence);
+                self.celt
+                    .decode(&mut sdec, 2, F2_5, stream_channels, &mut pcm[..F2_5 * ch]);
+            }
+        }
+        if mode != Mode::Celt {
+            for (out, &silk) in pcm[..frame_size * ch].iter_mut().zip(&pcm_silk) {
+                *out += f32::from(silk) * (1.0 / 32_768.0);
+            }
+        }
+
+        if redundancy && !celt_to_silk {
+            self.celt.reset();
+            self.celt.set_start_band(0);
+            let mut rdec = EcDecoder::new(redundant);
+            self.celt.decode(
+                &mut rdec,
+                redundant.len(),
+                F5,
+                stream_channels,
+                &mut redundant_audio[..F5 * ch],
+            );
+            redundant_rng = self.celt.final_range();
+            let tail = (frame_size - F2_5) * ch;
+            let faded = smooth_fade(
+                &pcm[tail..tail + F2_5 * ch],
+                &redundant_audio[F2_5 * ch..F5 * ch],
+                ch,
+            );
+            pcm[tail..tail + F2_5 * ch].copy_from_slice(&faded[..F2_5 * ch]);
+        }
+        if redundancy && celt_to_silk {
+            pcm[..F2_5 * ch].copy_from_slice(&redundant_audio[..F2_5 * ch]);
+            let faded = smooth_fade(
+                &redundant_audio[F2_5 * ch..F5 * ch],
+                &pcm[F2_5 * ch..F5 * ch],
+                ch,
+            );
+            pcm[F2_5 * ch..F5 * ch].copy_from_slice(&faded[..F2_5 * ch]);
+        }
+        if transition {
+            if audiosize >= F5 {
+                pcm[..F2_5 * ch].copy_from_slice(&pcm_transition[..F2_5 * ch]);
+                let faded = smooth_fade(
+                    &pcm_transition[F2_5 * ch..F5 * ch],
+                    &pcm[F2_5 * ch..F5 * ch],
+                    ch,
+                );
+                pcm[F2_5 * ch..F5 * ch].copy_from_slice(&faded[..F2_5 * ch]);
+            } else {
+                let faded = smooth_fade(&pcm_transition[..F2_5 * ch], &pcm[..F2_5 * ch], ch);
+                pcm[..F2_5 * ch].copy_from_slice(&faded[..F2_5 * ch]);
+            }
+        }
+
+        self.final_range = if len <= 1 {
+            0
+        } else {
+            dec.rng() ^ redundant_rng
+        };
+        self.prev_mode = Some(mode);
+        self.prev_redundancy = redundancy && !celt_to_silk;
+        Ok(audiosize)
+    }
+}
+
+/// Crossfades from `in1` to `in2` over 2.5 ms with the squared CELT window.
+fn smooth_fade(in1: &[f32], in2: &[f32], channels: usize) -> [f32; F2_5 * 2] {
+    let window = crate::celt::window();
+    let mut out = [0.0_f32; F2_5 * 2];
+    for (i, &win) in window.iter().enumerate().take(F2_5) {
+        let w = win * win;
+        for c in 0..channels {
+            let k = i * channels + c;
+            out[k] = w * in2[k] + (1.0 - w) * in1[k];
+        }
+    }
+    out
 }
 
 /// Decodes multistream Opus packets (RFC 7845, section 5.1.1) to output

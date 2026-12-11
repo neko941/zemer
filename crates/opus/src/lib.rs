@@ -1,9 +1,11 @@
 //! Clean-room Opus packet framing and decoder for Ogg Opus.
 //!
-//! [`OpusDecoder`] reads Ogg Opus files (RFC 7845) and decodes CELT-mode
-//! packets (RFC 6716) for every channel mapping. SILK and hybrid packets
-//! return [`zemer_core::AudioError::Unsupported`] for now. No reference
-//! implementation code is copied, translated, linked, or vendored.
+//! [`OpusDecoder`] reads Ogg Opus files (RFC 7845) and decodes SILK, hybrid
+//! and CELT packets (RFC 6716, with the RFC 8251 corrections) for every
+//! channel mapping. CELT is written from the RFC text. SILK and the frame
+//! layer that joins it to CELT are translated from the reference decoder that
+//! RFC 6716 publishes as part of the specification (BSD license, see NOTICE).
+//! No other implementation's code is copied, linked, or vendored.
 
 #[allow(dead_code)]
 mod celt;
@@ -14,6 +16,7 @@ mod decoder;
 mod ec;
 mod ogg;
 mod packet;
+mod silk;
 mod stream;
 
 pub use decoder::{MAX_PACKET_SAMPLES, OpusDecoder, OpusMultistreamDecoder, OpusPacketDecoder};
