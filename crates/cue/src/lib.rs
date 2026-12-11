@@ -1,9 +1,11 @@
 //! Clean-room parsing, writing, and checked timestamp conversion for WAVE
-//! audio CUE sheets.
+//! audio CUE sheets and BIN/CUE disc images.
 
+mod disc;
 mod model;
 mod parse;
 
+pub use disc::{CueFileType, DiscSheet, TrackLayout, TrackMode};
 pub use model::{CUEFile, CUETimeStamp, CUETrack, FileID, TrackFlags};
 
 pub const MAX_CUE_BYTES: usize = 16 * 1024 * 1024;

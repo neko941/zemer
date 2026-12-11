@@ -3,13 +3,16 @@ use std::{env, path::PathBuf, process::ExitCode};
 use audio::{ConversionOptions, DsdReport, OutputFormat, RawPcmOptions};
 use raw_pcm::RawPcmFormat;
 use report::{
-    container_name, conversion_json, dsd_conversion_json, dsd_report_json, iso_report_json,
-    json_string, print_dsd_report, print_report, report_json, sample_format_name, zip_report_json,
+    bincue_report_json, container_name, conversion_json, dsd_conversion_json, dsd_report_json,
+    iso_report_json, json_string, print_dsd_report, print_report, report_json, sample_format_name,
+    zip_report_json,
 };
 use wav::WavContainer;
 use zemer_core::{AudioSpec, Metadata};
 
 mod audio;
+#[path = "../bincue.rs"]
+mod bincue_cli;
 #[path = "../cue.rs"]
 mod cue_cli;
 #[path = "../iso.rs"]
@@ -107,6 +110,7 @@ enum CommandReport {
     Cue(cue_cli::CueReport),
     Iso(iso_cli::IsoReport),
     Zip(zip_cli::ZipReport),
+    Bincue(bincue_cli::BincueReport),
     MetadataEdit(MetadataEditReport),
 }
 
@@ -213,6 +217,34 @@ pub(super) fn run() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Ok(CommandReport::Bincue(report)) => {
+            if json {
+                println!("{}", bincue_report_json(&report));
+            } else {
+                println!("operation: bincue_{}", report.action);
+                println!("cue: {}", report.cue_path.display());
+                println!("tracks: {}", report.tracks.len());
+                for track in &report.tracks {
+                    println!(
+                        "track {:02}: {} in {} ({} sectors, INDEX 01 at disc sector {}{})",
+                        track.number,
+                        track.mode,
+                        track.file,
+                        track.sectors,
+                        track.disc_index1,
+                        if track.pregap > 0 {
+                            format!(", pregap {} sectors not stored", track.pregap)
+                        } else {
+                            String::new()
+                        }
+                    );
+                }
+                for output in &report.outputs {
+                    println!("output: {}", output.display());
+                }
+            }
+            ExitCode::SUCCESS
+        }
         Ok(CommandReport::Zip(report)) => {
             if json {
                 println!("{}", zip_report_json(&report));
@@ -282,6 +314,12 @@ fn command_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
             }),
         "iso" => iso_cli::run(&args[1..])
             .map(CommandReport::Iso)
+            .map_err(|message| CliError {
+                kind: "invalid_data",
+                message,
+            }),
+        "bincue" => bincue_cli::run(&args[1..])
+            .map(CommandReport::Bincue)
             .map_err(|message| CliError {
                 kind: "invalid_data",
                 message,
@@ -516,7 +554,7 @@ fn convert_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
 fn usage_error() -> CliError {
     CliError {
         kind: "usage",
-        message: "usage: zemer inspect [--json] [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] <input> | zemer convert --format <pcm_u8|pcm_i16|pcm_i24|pcm_i32|float32|float64|raw_u8|raw_s16le|raw_s16be|raw_s24le|raw_s24be|raw_s32le|raw_s32be|raw_f32le|raw_f32be|raw_f64le|raw_f64be|g711_alaw|g711_mulaw|wav_ima_adpcm|wav_ms_adpcm|aiff|aifc|aifc_sowt|au|au_alaw|au_mulaw|au_g721|au_g723_3|au_g723_5|aifc_alaw|aifc_mulaw|aifc_ima4|aifc_g726|aifc_dwvw|caf|caf_alaw|caf_mulaw|caf_ima4|flac|ogg_flac|vorbis|wavpack|dsf|dsdiff|dsdiff_dst> [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] [--output-sample-rate <Hz>] [--container <riff|rf64>] [--valid-bits <1..32 for AIFF/AIFC PCM; 2..32 for AIFC DWVW>] [--bitrate <24..9600 kbps for Vorbis/WavPack; 16|24|32|40 for AIFC G.726>] [--json] <input> <output> | zemer metadata edit ... | zemer cue split/create ... | zemer iso inspect/extract/create ... | zemer zip list/test/extract/create ...".to_owned(),
+        message: "usage: zemer inspect [--json] [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] <input> | zemer convert --format <pcm_u8|pcm_i16|pcm_i24|pcm_i32|float32|float64|raw_u8|raw_s16le|raw_s16be|raw_s24le|raw_s24be|raw_s32le|raw_s32be|raw_f32le|raw_f32be|raw_f64le|raw_f64be|g711_alaw|g711_mulaw|wav_ima_adpcm|wav_ms_adpcm|aiff|aifc|aifc_sowt|au|au_alaw|au_mulaw|au_g721|au_g723_3|au_g723_5|aifc_alaw|aifc_mulaw|aifc_ima4|aifc_g726|aifc_dwvw|caf|caf_alaw|caf_mulaw|caf_ima4|flac|ogg_flac|vorbis|wavpack|dsf|dsdiff|dsdiff_dst> [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] [--output-sample-rate <Hz>] [--container <riff|rf64>] [--valid-bits <1..32 for AIFF/AIFC PCM; 2..32 for AIFC DWVW>] [--bitrate <24..9600 kbps for Vorbis/WavPack; 16|24|32|40 for AIFC G.726>] [--json] <input> <output> | zemer metadata edit ... | zemer cue split/create ... | zemer iso inspect/extract/create ... | zemer bincue inspect/extract/create ... | zemer zip list/test/extract/create ...".to_owned(),
     }
 }
 

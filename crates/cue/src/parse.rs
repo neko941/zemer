@@ -1,6 +1,25 @@
 use crate::{CUEFile, CUETimeStamp, CUETrack, TrackFlags};
 
 pub(super) fn parse_cue(input: &str) -> Result<CUEFile, String> {
+    parse_with(input, Kinds::Wave).map(|(sheet, _, _)| sheet)
+}
+
+/// Which FILE and TRACK types a sheet may use.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kinds {
+    /// FILE ... WAVE and TRACK ... AUDIO only.
+    Wave,
+    /// Any FILE and TRACK type; the caller checks them.
+    Disc,
+}
+
+/// Parses a sheet and returns the FILE and TRACK types as written.
+pub(crate) fn parse_with(
+    input: &str,
+    kinds: Kinds,
+) -> Result<(CUEFile, Vec<String>, Vec<String>), String> {
+    let mut file_kinds = Vec::new();
+    let mut track_kinds = Vec::new();
     let mut sheet = CUEFile::new();
     let mut current_file = None;
     let mut current_track = None;
@@ -19,7 +38,7 @@ pub(super) fn parse_cue(input: &str) -> Result<CUEFile, String> {
         match command.as_str() {
             "FILE" => {
                 let (path, kind) = parse_file(rest).map_err(|message| invalid(&message))?;
-                if !kind.eq_ignore_ascii_case("WAVE") {
+                if kinds == Kinds::Wave && !kind.eq_ignore_ascii_case("WAVE") {
                     return Err(invalid("only FILE ... WAVE is supported"));
                 }
                 if path.is_empty() {
@@ -31,13 +50,17 @@ pub(super) fn parse_cue(input: &str) -> Result<CUEFile, String> {
                 current_file = Some(sheet.files.len());
                 current_track = None;
                 sheet.files.push(path);
+                file_kinds.push(kind.to_ascii_uppercase());
             }
             "TRACK" => {
                 let file_id = current_file.ok_or_else(|| invalid("TRACK appears before FILE"))?;
                 let (number, kind) =
                     split_command(rest).ok_or_else(|| invalid("TRACK needs a number and type"))?;
-                if !kind.eq_ignore_ascii_case("AUDIO") {
+                if kinds == Kinds::Wave && !kind.eq_ignore_ascii_case("AUDIO") {
                     return Err(invalid("only TRACK ... AUDIO is supported"));
+                }
+                if kind.split_ascii_whitespace().count() != 1 {
+                    return Err(invalid("TRACK needs a number and type"));
                 }
                 let number = number
                     .parse::<usize>()
@@ -48,6 +71,7 @@ pub(super) fn parse_cue(input: &str) -> Result<CUEFile, String> {
                     return Err(invalid("CUE track numbers must be sequential"));
                 }
                 sheet.tracks.push((file_id, CUETrack::new()));
+                track_kinds.push(kind.to_ascii_uppercase());
                 current_track = Some(sheet.tracks.len() - 1);
             }
             "TITLE" | "PERFORMER" | "SONGWRITER" => {
@@ -144,24 +168,40 @@ pub(super) fn parse_cue(input: &str) -> Result<CUEFile, String> {
         }
     }
 
+    let wave = kinds == Kinds::Wave;
     if sheet.files.is_empty() || sheet.tracks.is_empty() {
-        return Err("CUE sheet needs at least one WAVE file and AUDIO track".to_owned());
+        return Err(if wave {
+            "CUE sheet needs at least one WAVE file and AUDIO track"
+        } else {
+            "CUE sheet needs at least one FILE and TRACK"
+        }
+        .to_owned());
     }
     if sheet
         .tracks
         .iter()
         .any(|(_, track)| !track.indices.iter().any(|(index, _)| *index == 1))
     {
-        return Err("every CUE AUDIO track needs INDEX 01".to_owned());
+        return Err(if wave {
+            "every CUE AUDIO track needs INDEX 01"
+        } else {
+            "every CUE track needs INDEX 01"
+        }
+        .to_owned());
     }
     let mut files_with_tracks = vec![false; sheet.files.len()];
     for (file_id, _) in &sheet.tracks {
         files_with_tracks[*file_id] = true;
     }
     if files_with_tracks.contains(&false) {
-        return Err("every CUE WAVE file needs at least one AUDIO track".to_owned());
+        return Err(if wave {
+            "every CUE WAVE file needs at least one AUDIO track"
+        } else {
+            "every CUE FILE needs at least one TRACK"
+        }
+        .to_owned());
     }
-    Ok(sheet)
+    Ok((sheet, file_kinds, track_kinds))
 }
 
 fn split_command(line: &str) -> Option<(&str, &str)> {

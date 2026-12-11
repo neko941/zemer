@@ -1,6 +1,6 @@
 use std::{fmt::Write as _, path::Path};
 
-use super::{DsdReport, Report, iso_cli, zip_cli};
+use super::{DsdReport, Report, bincue_cli, iso_cli, zip_cli};
 use wav::WavContainer;
 use zemer_core::SampleFormat;
 
@@ -158,6 +158,46 @@ pub(super) fn iso_report_json(report: &iso_cli::IsoReport) -> String {
         );
     }
     json.push('}');
+    json
+}
+
+pub(super) fn bincue_report_json(report: &bincue_cli::BincueReport) -> String {
+    let mut json = format!(
+        "{{\"operation\":{},\"cue\":{},\"track_count\":{},\"tracks\":[",
+        json_string(&format!("bincue_{}", report.action)),
+        json_string(&report.cue_path.display().to_string()),
+        report.tracks.len(),
+    );
+    for (index, track) in report.tracks.iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let indices = track
+            .indices
+            .iter()
+            .map(|(number, sector)| format!("{{\"index\":{number},\"sector\":{sector}}}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let _ = write!(
+            json,
+            "{{\"number\":{},\"mode\":{},\"file\":{},\"sectors\":{},\"disc_index1\":{},\"pregap\":{},\"postgap\":{},\"indices\":[{indices}]}}",
+            track.number,
+            json_string(track.mode),
+            json_string(&track.file),
+            track.sectors,
+            track.disc_index1,
+            track.pregap,
+            track.postgap,
+        );
+    }
+    json.push_str("],\"outputs\":[");
+    for (index, output) in report.outputs.iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        json.push_str(&json_string(&output.display().to_string()));
+    }
+    json.push_str("]}");
     json
 }
 

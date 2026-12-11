@@ -124,6 +124,18 @@ impl CUEFile {
 
 impl Display for CUEFile {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.render(&|_| "WAVE", &|_| "AUDIO"))
+    }
+}
+
+impl CUEFile {
+    /// Renders the sheet with the given FILE type per file and TRACK type
+    /// per entry of `tracks`.
+    pub(crate) fn render(
+        &self,
+        file_kind: &dyn Fn(usize) -> &'static str,
+        track_kind: &dyn Fn(usize) -> &'static str,
+    ) -> String {
         let mut lines = Vec::new();
         lines.extend(self.comments.iter().map(|comment| format!("REM {comment}")));
         if let Some(catalog) = &self.catalog {
@@ -144,18 +156,19 @@ impl Display for CUEFile {
 
         let mut number = 1;
         for (file_id, path) in self.files.iter().enumerate() {
-            lines.push(format!("FILE {} WAVE", render_text(path)));
-            for (_, track) in self
+            lines.push(format!("FILE {} {}", render_text(path), file_kind(file_id)));
+            for (position, (_, track)) in self
                 .tracks
                 .iter()
-                .filter(|(track_file_id, _)| *track_file_id == file_id)
+                .enumerate()
+                .filter(|(_, (track_file_id, _))| *track_file_id == file_id)
             {
-                lines.push(format!("  TRACK {number:02} AUDIO"));
+                lines.push(format!("  TRACK {number:02} {}", track_kind(position)));
                 number += 1;
                 lines.extend(track.to_string().lines().map(str::to_owned));
             }
         }
-        f.write_str(&lines.join("\n"))
+        lines.join("\n")
     }
 }
 
@@ -234,7 +247,7 @@ impl CUETrack {
         Ok((bytes, lines))
     }
 
-    fn validate(&self) -> Result<(), String> {
+    pub(crate) fn validate(&self) -> Result<(), String> {
         for value in self
             .title
             .iter()
@@ -467,7 +480,7 @@ fn check_output_size(bytes: usize, lines: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_line_text(value: &str) -> Result<(), String> {
+pub(crate) fn validate_line_text(value: &str) -> Result<(), String> {
     if value
         .chars()
         .any(|character| matches!(character, '\r' | '\n' | '\0'))
