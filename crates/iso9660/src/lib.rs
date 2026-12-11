@@ -7,6 +7,10 @@ use std::{
     sync::Arc,
 };
 
+mod write;
+
+pub use write::{IsoBuildOptions, IsoBuilder, IsoFileSource, IsoWriteSummary};
+
 pub const LOGICAL_BLOCK_SIZE: u64 = 2048;
 const DESCRIPTOR_START: u64 = 16;
 const MAX_DESCRIPTORS: u64 = 256;
@@ -488,7 +492,12 @@ fn parse_record(record: &[u8], volume_blocks: u32, joliet: bool) -> Result<Recor
     } else if joliet {
         strip_version(decode_joliet(identifier)?)
     } else {
-        strip_version(decode_ascii(identifier)?)
+        // "NAME.;1" is how a level 1 file without an extension is recorded.
+        let name = strip_version(decode_ascii(identifier)?);
+        match name.strip_suffix('.') {
+            Some(base) if !base.is_empty() && !directory_flag(record) => base.to_owned(),
+            _ => name,
+        }
     };
     let xar_blocks = u64::from(record[1]);
     let extent_lbn = u64::from(both_u32(&record[2..10])?);
@@ -529,6 +538,10 @@ fn parse_record(record: &[u8], volume_blocks: u32, joliet: bool) -> Result<Recor
             length: data_length,
         }],
     })
+}
+
+fn directory_flag(record: &[u8]) -> bool {
+    record[25] & 0x02 != 0
 }
 
 fn append_path(parent: &[String], name: &str) -> Vec<String> {

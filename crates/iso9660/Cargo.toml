@@ -1,6 +1,6 @@
 [package]
 name = "zemer-iso9660"
-description = "Clean-room ISO 9660 image inspection and extraction"
+description = "Clean-room ISO 9660 image inspection, extraction and creation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

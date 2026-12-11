@@ -218,3 +218,123 @@ fn copies_consecutive_multi_extent_files_in_order() {
     image.copy_file(&file, &mut contents).unwrap();
     assert_eq!(contents, b"dataend");
 }
+
+#[test]
+fn creates_an_image_from_a_directory_with_the_cli() {
+    let source = temp_path("create-source");
+    let image_path = temp_path("created.iso");
+    let output_dir = temp_path("created-extracted");
+    let _ = fs::remove_dir_all(&source);
+    let _ = fs::remove_file(&image_path);
+    let _ = fs::remove_dir_all(&output_dir);
+    fs::create_dir_all(source.join("Album").join("Scans")).unwrap();
+    fs::write(source.join("notes.txt"), b"track list").unwrap();
+    let audio = (0..70_000_u32)
+        .map(|value| (value * 7) as u8)
+        .collect::<Vec<_>>();
+    fs::write(source.join("Album").join("01 Overture – live.flac"), &audio).unwrap();
+    fs::write(source.join("Album").join("empty.cue"), b"").unwrap();
+    let cli = env!("CARGO_BIN_EXE_zemer_test_cli");
+
+    let create = Command::new(cli)
+        .args(["iso", "create", "--json", "--volume-id", "Live 2026"])
+        .arg(&image_path)
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(
+        create.status.success(),
+        "{}",
+        String::from_utf8_lossy(&create.stderr)
+    );
+    let json = String::from_utf8(create.stdout).unwrap();
+    assert!(json.contains("\"operation\":\"iso_create\""), "{json}");
+    assert!(json.contains("\"volume_id\":\"Live 2026\""), "{json}");
+    assert!(json.contains("Album/01 Overture – live.flac"), "{json}");
+
+    let refused = Command::new(cli)
+        .args(["iso", "create"])
+        .arg(&image_path)
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(!refused.status.success());
+
+    let bytes = fs::read(&image_path).unwrap();
+    assert_eq!(bytes.len() as u64 % LOGICAL_BLOCK_SIZE, 0);
+    let mut image = IsoImage::new(Cursor::new(bytes)).unwrap();
+    assert_eq!(image.volume_id(), "Live 2026");
+    let entry = image
+        .entries()
+        .iter()
+        .find(|entry| entry.path() == ["Album", "01 Overture – live.flac"])
+        .unwrap()
+        .clone();
+    let mut copied = Vec::new();
+    image.copy_file(&entry, &mut copied).unwrap();
+    assert_eq!(copied, audio);
+
+    let extract = Command::new(cli)
+        .args(["iso", "extract"])
+        .arg(&image_path)
+        .arg(&output_dir)
+        .output()
+        .unwrap();
+    assert!(extract.status.success());
+    assert_eq!(
+        fs::read(output_dir.join("notes.txt")).unwrap(),
+        b"track list"
+    );
+    assert!(output_dir.join("Album").join("Scans").is_dir());
+    assert_eq!(
+        fs::read(output_dir.join("Album").join("empty.cue")).unwrap(),
+        b""
+    );
+
+    let primary = Command::new(cli)
+        .args(["iso", "create", "--no-joliet", "--overwrite"])
+        .arg(&image_path)
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(primary.status.success());
+    let image = IsoImage::new(Cursor::new(fs::read(&image_path).unwrap())).unwrap();
+    let mut names = image
+        .entries()
+        .iter()
+        .map(|entry| entry.path().join("/"))
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "ALBUM",
+            "ALBUM/01_OVERT.FLA",
+            "ALBUM/EMPTY.CUE",
+            "ALBUM/SCANS",
+            "NOTES.TXT"
+        ]
+    );
+    let _ = fs::remove_dir_all(&source);
+    let _ = fs::remove_file(&image_path);
+    let _ = fs::remove_dir_all(&output_dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn create_refuses_symbolic_links() {
+    let source = temp_path("symlink-source");
+    let image_path = temp_path("symlink.iso");
+    let _ = fs::remove_dir_all(&source);
+    fs::create_dir_all(&source).unwrap();
+    std::os::unix::fs::symlink("/etc/hostname", source.join("link")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_zemer_test_cli"))
+        .args(["iso", "create"])
+        .arg(&image_path)
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!image_path.exists());
+    let _ = fs::remove_dir_all(&source);
+}
