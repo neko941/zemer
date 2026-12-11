@@ -10,9 +10,11 @@ define their own packet mappings and codec rules.
 
 The extensions ``.ogg`` and ``.oga`` are container naming conventions, not
 reliable codec identifiers. Zemer identifies supported input by its contents.
-At present, Ogg-FLAC and Ogg Vorbis decoding use this crate. Ogg-FLAC is
-supported; Vorbis is listed as experimental pending perceptual evaluation and
-wider non-Xiph input conformance. Opus remains planned.
+At present, Ogg-FLAC, Ogg Vorbis and Ogg Opus decoding use this crate.
+Ogg-FLAC is supported; Vorbis is listed as experimental pending perceptual
+evaluation and wider non-Xiph input conformance. The ``zemer-opus`` decoder
+handles SILK, hybrid and CELT packets and passes the RFC 8251 test vectors at
+48 kHz.
 
 The experimental ``zemer-vorbis`` decoder returns Float32 PCM and reads
 sequential chained logical streams, including links with different audio

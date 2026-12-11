@@ -11,7 +11,10 @@
 //! the two stereo references, `.dec` and `m.dec`; mono output is measured
 //! against their channel average. The SNR is this project's own measure, not the
 //! RFC's `opus_compare` tool, so it is reported rather than used as a pass
-//! threshold. The corpus stays outside the repository.
+//! threshold. Set `ZEMER_OPUS_DUMP` to a directory to also write each
+//! vector's stereo and mono output as `vNNs.raw` and `vNNm.raw` (16-bit
+//! little-endian), ready for the RFC's `opus_compare` tool. The corpus stays
+//! outside the repository.
 
 use std::{env, fs, path::Path};
 
@@ -142,12 +145,11 @@ fn rfc8251_vectors_decode_report() {
         let reference = read_pcm16(&directory.join(format!("testvector{vector:02}.dec")));
         let reference_alt = read_pcm16(&directory.join(format!("testvector{vector:02}m.dec")));
         if let Some(dump) = env::var_os("ZEMER_OPUS_DUMP") {
-            let bytes: Vec<u8> = mono
-                .pcm
-                .iter()
-                .flat_map(|&v| (v as i16).to_le_bytes())
-                .collect();
-            fs::write(Path::new(&dump).join(format!("v{vector:02}m.raw")), bytes).unwrap();
+            for (pcm, suffix) in [(&mono.pcm, "m"), (&stereo.pcm, "s")] {
+                let bytes: Vec<u8> = pcm.iter().flat_map(|&v| (v as i16).to_le_bytes()).collect();
+                let name = format!("v{vector:02}{suffix}.raw");
+                fs::write(Path::new(&dump).join(name), bytes).unwrap();
+            }
         }
         println!(
             "{vector:6} {:8} {:5} {:6} {:5} {:4} {:7} {:5}/{:<5} {:9.2} {:9.2}  len {}/{}",
