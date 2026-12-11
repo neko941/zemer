@@ -39,6 +39,7 @@ dependencies = [
  "zemer-vorbis",
  "zemer-wav",
  "zemer-wavpack",
+ "zemer-zip",
 ]
 
 [[package]]
@@ -217,6 +218,7 @@ dependencies = [
  "zemer-vorbis",
  "zemer-wav",
  "zemer-wavpack",
+ "zemer-zip",
 ]
 
 [[package]]
@@ -246,3 +248,7 @@ dependencies = [
  "zemer-core",
  "zemer-metadata",
 ]
+
+[[package]]
+name = "zemer-zip"
+version = "0.7.0"

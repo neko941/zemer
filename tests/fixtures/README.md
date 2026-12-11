@@ -869,3 +869,31 @@ it exactly, which shows that every symbol was decoded the same way.
 | `opus/opus-celt-5_1-20ms.opus` | `3e5d5b0a47ea1b91d4a6efa459df4bc15ce1e6fb5235c5d38cefa5b4543c92e9` |
 | `opus/opus-celt-5_1-20ms.f32` | `33f93f51afff76cfafc47e9752b5f89385aed5c903e38ad6073822952e48cf1c` |
 | `opus/opus-celt-5_1-20ms.ranges` | `6887dd3a66d95243a7381ad4aac49a782527497c76c4df376878b417680e1a74` |
+
+# ZIP archives
+
+The `zip/` archives hold only generated contents.
+
+- `python-*.zip` are written by Python 3.13's `zipfile` module from
+  `tests/scripts/make_zip_fixtures.py` (`python3 -I
+  tests/scripts/make_zip_fixtures.py tests/fixtures/zip`). They cover stored
+  and deflated entries at two zlib levels, a directory, an empty file, a UTF-8
+  name, an archive comment and a ZIP64 extra field. Three are deliberately
+  bad: one with a `../` name, one with names that differ only in case, and
+  one with a flipped data byte so its CRC-32 fails.
+- `infozip-streamed.zip` is Info-ZIP Zip 3.0 compressing standard input to
+  a pipe (`zip -q -X - - | cat`), so its entry uses a data descriptor.
+- `infozip-fz.zip` is Info-ZIP Zip 3.0 with `-fz`, which forces ZIP64 end
+  records. `infozip-fz-prefixed.zip` is the same archive after 280 bytes
+  of unrelated data, as a self-extractor stub would add.
+
+| File | SHA-256 |
+|---|---|
+| `zip/infozip-fz-prefixed.zip` | `b14901d2a5bf3610c87df6f9198dcc5f637975b1e7d586b2a13e0d1fcc2d1ecf` |
+| `zip/infozip-fz.zip` | `60d2efd1f7100fedd3682357611b2a2f083e516bf36701c0b8b38e47e22c39fc` |
+| `zip/infozip-streamed.zip` | `d9ec6582505bb1cbe28cf31dbf2d65b35d429e843d893e9076111e767a72fd76` |
+| `zip/python-bad-crc.zip` | `86883f6ff68a51a6aa8e9fc2efe061d55d83b4f54a695f452fed92318ef54c6b` |
+| `zip/python-case-collision.zip` | `9d7efbe019a146cff0000175cdf07bd0f6ac6382144b792c183a6b350df52556` |
+| `zip/python-mixed.zip` | `ff12bf43ee7b028fac1e7f72e94332172922c234912b724ec8d120f64b89047a` |
+| `zip/python-unsafe-names.zip` | `5b2d0fa10015350f057f93e349586d7008d5fc2d3ec1213cf4f92686d88f9c4e` |
+| `zip/python-zip64-extra.zip` | `62f7b9607745415dca15e720a267f01502842ea2372ee38a08845fdd86efc168` |

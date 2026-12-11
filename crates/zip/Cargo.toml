@@ -1,0 +1,12 @@
+[package]
+name = "zemer-zip"
+description = "Clean-room ZIP archive listing, testing, safe extraction and creation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "zip"
+
+[dependencies]

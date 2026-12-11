@@ -565,6 +565,94 @@ fn inspect_ogg_flac_by_container_signature() {
 }
 
 #[test]
+fn zip_create_list_test_and_extract() {
+    let root = temporary_path().with_extension("zipdir");
+    let source = root.join("album");
+    fs::create_dir_all(source.join("disc 1")).unwrap();
+    fs::write(source.join("disc 1/track.txt"), b"track one\n".repeat(100)).unwrap();
+    fs::write(source.join("cover.txt"), b"cover").unwrap();
+    let archive = root.join("album.zip");
+    let created = Command::new(cli_path())
+        .args(["zip", "create", "--json"])
+        .arg(&archive)
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    let json = String::from_utf8(created.stdout).unwrap();
+    assert!(json.starts_with(r#"{"operation":"zip_create""#), "{json}");
+    assert!(
+        json.contains(r#"{"path":"album/disc 1/track.txt","type":"file","size":1000,"#),
+        "{json}"
+    );
+
+    let again = Command::new(cli_path())
+        .args(["zip", "create"])
+        .arg(&archive)
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(
+        !again.status.success(),
+        "existing archives are not replaced"
+    );
+
+    let tested = Command::new(cli_path())
+        .args(["zip", "test"])
+        .arg(&archive)
+        .output()
+        .unwrap();
+    assert!(
+        tested.status.success(),
+        "{}",
+        String::from_utf8_lossy(&tested.stderr)
+    );
+
+    let output = root.join("out");
+    let extracted = Command::new(cli_path())
+        .args(["zip", "extract"])
+        .arg(&archive)
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(
+        extracted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&extracted.stderr)
+    );
+    assert_eq!(
+        fs::read(output.join("album/disc 1/track.txt")).unwrap(),
+        b"track one\n".repeat(100)
+    );
+    let repeated = Command::new(cli_path())
+        .args(["zip", "extract"])
+        .arg(&archive)
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(
+        !repeated.status.success(),
+        "existing files need --overwrite"
+    );
+    let overwritten = Command::new(cli_path())
+        .args(["zip", "extract", "--overwrite"])
+        .arg(&archive)
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(
+        overwritten.status.success(),
+        "{}",
+        String::from_utf8_lossy(&overwritten.stderr)
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn inspect_and_convert_ogg_opus() {
     let input_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/opus/opus-celt-5_1-20ms.opus");

@@ -1,6 +1,6 @@
 use std::{fmt::Write as _, path::Path};
 
-use super::{DsdReport, Report, iso_cli};
+use super::{DsdReport, Report, iso_cli, zip_cli};
 use wav::WavContainer;
 use zemer_core::SampleFormat;
 
@@ -147,6 +147,39 @@ pub(super) fn iso_report_json(report: &iso_cli::IsoReport) -> String {
             json_string(&entry.path),
             json_string(if entry.directory { "directory" } else { "file" }),
             entry.size,
+        );
+    }
+    json.push(']');
+    if let Some(output) = &report.output {
+        let _ = write!(
+            json,
+            ",\"output\":{}",
+            json_string(&output.display().to_string())
+        );
+    }
+    json.push('}');
+    json
+}
+
+pub(super) fn zip_report_json(report: &zip_cli::ZipReport) -> String {
+    let mut json = format!(
+        "{{\"operation\":{},\"archive\":{},\"entry_count\":{},\"entries\":[",
+        json_string(&format!("zip_{}", report.action)),
+        json_string(&report.archive.display().to_string()),
+        report.entries.len(),
+    );
+    for (index, entry) in report.entries.iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let _ = write!(
+            json,
+            "{{\"path\":{},\"type\":{},\"size\":{},\"compressed_size\":{},\"method\":{}}}",
+            json_string(&entry.path),
+            json_string(if entry.directory { "directory" } else { "file" }),
+            entry.size,
+            entry.compressed_size,
+            json_string(entry.method),
         );
     }
     json.push(']');

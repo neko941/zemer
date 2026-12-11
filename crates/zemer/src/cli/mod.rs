@@ -4,7 +4,7 @@ use audio::{ConversionOptions, DsdReport, OutputFormat, RawPcmOptions};
 use raw_pcm::RawPcmFormat;
 use report::{
     container_name, conversion_json, dsd_conversion_json, dsd_report_json, iso_report_json,
-    json_string, print_dsd_report, print_report, report_json, sample_format_name,
+    json_string, print_dsd_report, print_report, report_json, sample_format_name, zip_report_json,
 };
 use wav::WavContainer;
 use zemer_core::{AudioSpec, Metadata};
@@ -16,6 +16,8 @@ mod cue_cli;
 mod iso_cli;
 mod metadata;
 mod report;
+#[path = "../zip.rs"]
+mod zip_cli;
 
 struct Report {
     format: &'static str,
@@ -104,6 +106,7 @@ enum CommandReport {
     ConvertDsd(DsdReport, PathBuf),
     Cue(cue_cli::CueReport),
     Iso(iso_cli::IsoReport),
+    Zip(zip_cli::ZipReport),
     MetadataEdit(MetadataEditReport),
 }
 
@@ -210,6 +213,29 @@ pub(super) fn run() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Ok(CommandReport::Zip(report)) => {
+            if json {
+                println!("{}", zip_report_json(&report));
+            } else {
+                println!("operation: zip_{}", report.action);
+                println!("archive: {}", report.archive.display());
+                println!("entry_count: {}", report.entries.len());
+                for entry in &report.entries {
+                    if entry.directory {
+                        println!("directory: {}", entry.path);
+                    } else {
+                        println!(
+                            "file: {} ({}, {} {})",
+                            entry.path, entry.size, entry.method, entry.compressed_size
+                        );
+                    }
+                }
+                if let Some(output) = &report.output {
+                    println!("output: {}", output.display());
+                }
+            }
+            ExitCode::SUCCESS
+        }
         Ok(CommandReport::MetadataEdit(report)) => {
             if json {
                 println!(
@@ -256,6 +282,12 @@ fn command_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
             }),
         "iso" => iso_cli::run(&args[1..])
             .map(CommandReport::Iso)
+            .map_err(|message| CliError {
+                kind: "invalid_data",
+                message,
+            }),
+        "zip" => zip_cli::run(&args[1..])
+            .map(CommandReport::Zip)
             .map_err(|message| CliError {
                 kind: "invalid_data",
                 message,
@@ -484,7 +516,7 @@ fn convert_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
 fn usage_error() -> CliError {
     CliError {
         kind: "usage",
-        message: "usage: zemer inspect [--json] [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] <input> | zemer convert --format <pcm_u8|pcm_i16|pcm_i24|pcm_i32|float32|float64|raw_u8|raw_s16le|raw_s16be|raw_s24le|raw_s24be|raw_s32le|raw_s32be|raw_f32le|raw_f32be|raw_f64le|raw_f64be|g711_alaw|g711_mulaw|wav_ima_adpcm|wav_ms_adpcm|aiff|aifc|aifc_sowt|au|au_alaw|au_mulaw|au_g721|au_g723_3|au_g723_5|aifc_alaw|aifc_mulaw|aifc_ima4|aifc_g726|aifc_dwvw|caf|caf_alaw|caf_mulaw|caf_ima4|flac|ogg_flac|vorbis|wavpack|dsf|dsdiff|dsdiff_dst> [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] [--output-sample-rate <Hz>] [--container <riff|rf64>] [--valid-bits <1..32 for AIFF/AIFC PCM; 2..32 for AIFC DWVW>] [--bitrate <24..9600 kbps for Vorbis/WavPack; 16|24|32|40 for AIFC G.726>] [--json] <input> <output> | zemer metadata edit ... | zemer cue split/create ... | zemer iso inspect/extract ...".to_owned(),
+        message: "usage: zemer inspect [--json] [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] <input> | zemer convert --format <pcm_u8|pcm_i16|pcm_i24|pcm_i32|float32|float64|raw_u8|raw_s16le|raw_s16be|raw_s24le|raw_s24be|raw_s32le|raw_s32be|raw_f32le|raw_f32be|raw_f64le|raw_f64be|g711_alaw|g711_mulaw|wav_ima_adpcm|wav_ms_adpcm|aiff|aifc|aifc_sowt|au|au_alaw|au_mulaw|au_g721|au_g723_3|au_g723_5|aifc_alaw|aifc_mulaw|aifc_ima4|aifc_g726|aifc_dwvw|caf|caf_alaw|caf_mulaw|caf_ima4|flac|ogg_flac|vorbis|wavpack|dsf|dsdiff|dsdiff_dst> [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] [--output-sample-rate <Hz>] [--container <riff|rf64>] [--valid-bits <1..32 for AIFF/AIFC PCM; 2..32 for AIFC DWVW>] [--bitrate <24..9600 kbps for Vorbis/WavPack; 16|24|32|40 for AIFC G.726>] [--json] <input> <output> | zemer metadata edit ... | zemer cue split/create ... | zemer iso inspect/extract ... | zemer zip list/test/extract/create ...".to_owned(),
     }
 }
 
