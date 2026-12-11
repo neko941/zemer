@@ -90,7 +90,7 @@ support for every file with that extension.
 | CAF (`.caf`) | CAF v1 signed PCM16/24/32 and float32/64 in both byte orders (packed/unpacked 24-bit), G.711 A/μ-law, Apple IMA4, `info` metadata, supported bitmap channel layouts, and audio-preserving metadata edits | Same tested profile; CLI `caf`, `caf_alaw`, `caf_mulaw`, and `caf_ima4` | Partial: AAC, ALAC, MACE, user-defined codecs, fractional sample rates, and custom per-channel layouts are unsupported; test external Apple/FFmpeg corpus interoperability before widening status |
 | Headerless raw PCM | [x] Stream unsigned 8-bit, signed 16/24/32-bit, and float32/64 with explicit endianness; caller supplies sample rate and channel count | [x] Stream raw output through the shared PCM interfaces and CLI | Implemented in `zemer-raw-pcm`; rejects partial final frames |
 | WavPack (`.wv`) | Supported for decoding and writing: streaming decode covers lossless PCM, IEEE float32, hybrid `.wvc` restoration, and native DSD modes; lossless integer PCM encoding supports 1–32 channels at 8/16/24/32 bits; hybrid integer PCM encoding writes standard-bitrate `.wv`+`.wvc` pairs; float32 preserves exact bits through uncompressed WVX; raw native DSD encoding supports 1–32 channels; custom rates and APEv2 text editing preserve non-text items | Official suite: 35 supported files decoded, 9 legacy files skipped, and 4 malformed files rejected; DSD has no hybrid `.wvc` mode | Clean-room specification path confirmed; implementation uses Rust `std` and Zemer crates only |
-| MP3, AAC | Inspect, decode, metadata, and seek where supported | Encode with explicit profile/quality options | Licensing and build review first |
+| MP3, AAC | Inspect, decode, metadata, and seek where supported | Encode with explicit profile/quality options | Not started: clean-room decoding needs the full ISO/IEC 11172-3 (MP3) and ISO/IEC 14496-3 (AAC) texts, including their Huffman and scale-factor tables; the free previews omit them. Licensing and build review also apply. |
 | DTS Coherent Acoustics (`.dts`) | Inspect and decode DTS core; evaluate DTS-HD and embedded/container streams separately | Evaluate clean-room encoding scope and licensing before promising a writer | Core decoding is technically specified, but implementation is gated on IPR/legal review and rights-cleared independent test vectors. ETSI's Annex H test-vector table covers DTS-HD CMAF profiles, not core PCM conformance vectors. |
 | Ogg with Vorbis / Opus | Vorbis has clean-room Float32 decode, chained links, terminal-granule checks, comment rewriting, and CLI inspect. Eight reference-encoder profiles cover 1–8 channels at 8–96 kHz; all match libsndfile PCM oracles over 12,347–30,017 frames. The separate Opus decoder (`zemer-opus`) decodes SILK, hybrid and CELT packets to 48 kHz Float32 for every channel mapping, with RFC 7845 pre-skip, output gain and granule trimming; all 12 RFC 8251 test vectors pass the RFC's `opus_compare` check for mono and stereo output, and every packet's final range matches the encoder's. Still open for Opus: output at 8–24 kHz, in-band FEC (LBRR) recovery for lost packets, packet-loss conformance tests, and encoding | Vorbis has experimental fixed-precision and target-bitrate Float32 encoders, plus CLI conversion/comment edits; both encoders model an adaptive 31-point Floor 1 spectral envelope. Standard WAVE masks map to Vorbis channel order. FFmpeg independently decodes synthetic target-rate streams for every channel count from 1–8 and stereo at 192 kHz; ffprobe confirms the declared durations. A 30-second public-domain music excerpt now has near-rate-matched libvorbis comparisons: Zemer measured RMS errors 0.00872/0.00289/0.00149 at 65.8/130.0/194.2 kbit/s versus 0.01950/0.00595/0.00331 for libvorbis at 62.5/125.9/191.3 kbit/s. A 148.2-second worldwide public-domain ambient recording encoded by Xiph libVorbis I 20070622 matches a full FFmpeg-derived 16-bit FLAC oracle; public-domain 3.174-second libVorbis percussion and full 176.587-second CC0 Für Elise recordings add transient and older-version coverage. A 148.2-second public-domain ambient recording also has rate-matched full-stream comparisons at 64/128/192 kbit/s; Zemer measured lower per-channel RMS sample error than FFmpeg 8.1/libvorbis at all three rates. Listening tests and perceptual evaluation remain open; short streams also exceed the nominal average rate because setup headers are large. Keep both codecs separate while sharing `zemer-ogg`; advertise Vorbis only after broader conformance |
 | WMA and other legacy formats | Evaluate supported variants and dependencies | Encode only where clean-room scope and licensing permit | Evaluate separately |
@@ -136,20 +136,23 @@ platform-specific implementations may remain unsupported.
 
 These are related tools, not interchangeable audio formats:
 
-- **ZIP:** list contents, test integrity, extract safely, and create archives.
-  Prevent path traversal, make overwrite behavior explicit, and support large
-  collections without unnecessary memory use.
+- **ZIP:** listing, CRC testing, safe extraction, and creation of stored and
+  deflated archives with ZIP64 are implemented in `zemer-zip` and the CLI.
+  Encrypted entries, other compression methods, and split archives remain
+  unsupported.
 - **CUE:** parse, validate, edit, and write track/index layouts and referenced
   file paths; report missing files and invalid offsets. The current WAVE/AUDIO
   split and create workflows are listed in the README support matrix; other
   track types and disc-image layouts remain planned.
-- **BIN/CUE:** inspect and extract supported tracks; create images and cue
-  sheets from supported source layouts while preserving track type, pregap, and
-  index information where representable.
+- **BIN/CUE:** inspection, extraction (audio to WAV, data to raw BIN, MODE1
+  user data to ISO) and creation from WAV and ISO tracks are implemented. Still
+  planned: EDC/ECC generation, a data-to-audio pregap on creation, MODE2 user
+  data extraction, CD-TEXT, and interoperability checks with external tools.
 - **ISO:** generic ISO 9660 inspection and safe extraction now support
-  single-volume primary/Joliet images with non-interleaved files. Rock Ridge,
-  multi-volume images, image creation, and other filesystem extensions remain
-  planned; SACD DSD ISO is separate and deferred pending public specifications
+  single-volume primary/Joliet images with non-interleaved files. Image
+  creation from a directory (Level 1 primary names plus Joliet) is implemented.
+  Rock Ridge, UDF, El Torito boot records, multi-volume images, and other
+  filesystem extensions remain planned; SACD DSD ISO is separate and deferred pending public specifications
   and fixture rights.
 - **NRG (Nero image):** evaluate image inspection, audio/mixed-mode track
   extraction, and conversion to supported layouts. Nero describes NRG as its
@@ -192,8 +195,8 @@ formats and exact read/write support. WAVE/RF64, native FLAC, chained
 Ogg-FLAC, DSF 1.01 raw one-bit and eight-bit DSD decoding/encoding for the declared profile,
 DSF/native DSD WavPack CLI inspection and transcoding, DSDIFF audio-preserving
 metadata edits, WAVE-backed CUE
-splitting, CUE creation, and common DSF ID3v2.3/v2.4 text-tag reads/writes are
-implemented. DSF↔WavPack artwork transfer is covered by CLI regression tests;
-remaining codec profiles,
-other track types, and
-archive/disc workflows remain planned until code and tests land.
+splitting, CUE creation, BIN/CUE inspection, extraction and creation, ISO 9660
+inspection, extraction and creation, ZIP archives, Ogg Opus decoding, and
+common DSF ID3v2.3/v2.4 text-tag reads/writes are implemented. DSF↔WavPack artwork transfer is covered by CLI regression tests;
+MP3 and AAC, remaining codec profiles, and the disc-image gaps listed in
+section 5 remain planned until code and tests land.

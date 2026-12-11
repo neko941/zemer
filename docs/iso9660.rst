@@ -4,15 +4,26 @@ ISO 9660 images
 The ``zemer-iso9660`` crate reads ISO 9660 images using 2048-byte logical
 blocks. It inspects the primary volume and uses a Joliet supplementary volume
 when available, traverses directories, and streams regular files to a writer.
-The CLI exposes inspection and safe extraction:
+The CLI exposes inspection, safe extraction and creation:
 
 .. code-block:: console
 
    zemer iso inspect [--json] image.iso
    zemer iso extract [--json] image.iso new-output-directory
+   zemer iso create [--json] [--overwrite] [--no-joliet] [--volume-id LABEL] image.iso source-directory
 
 Extraction refuses an existing destination and validates all paths before
 creating it. It rejects path traversal, unsafe cross-platform names, and
 case-insensitive collisions. The initial profile supports single-volume,
 non-interleaved ISO 9660 images; multi-volume sets and interleaved files are
 not supported. This filesystem reader does not parse SACD DSD ISO structures.
+
+``create`` builds an image from a directory with ``IsoBuilder``. The primary
+volume uses Level 1 (8.3, upper-case) names, made unique with ``_N``
+suffixes; unless ``--no-joliet`` is given, a Joliet volume keeps the original
+Unicode names up to 64 UCS-2 units. Files larger than 4 GiB are stored as
+multiple extents. The volume label defaults to the source directory name.
+The command refuses symbolic links, special files, names that differ only by
+case, and trees deeper than eight levels. It writes to a temporary file next to
+the image and renames it into place, and refuses an existing image unless
+``--overwrite`` is given. Rock Ridge, UDF and boot records are not written.

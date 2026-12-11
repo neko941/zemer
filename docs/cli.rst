@@ -238,9 +238,37 @@ Inspect an image and list its files, or extract them into a new directory:
 
    zemer iso inspect --json album.iso
    zemer iso extract album.iso extracted-album
+   zemer iso create --volume-id "My Album" album.iso album-folder
 
 The reader uses 2048-byte logical blocks and selects a Joliet supplementary
 volume when present, otherwise the primary volume. It supports one volume and
 does not handle interleaved filesystems. Extraction rejects unsafe or
 case-colliding paths and requires the destination directory not to exist.
 This is generic ISO 9660 filesystem support; SACD DSD ISO parsing is separate.
+``create`` builds an image from a directory with a Joliet tree unless
+``--no-joliet`` is given; see :doc:`iso9660`.
+
+BIN/CUE images
+--------------
+
+.. code-block:: console
+
+   zemer bincue inspect --json game.cue
+   zemer bincue extract game.cue game-tracks
+   zemer bincue create disc.cue data.iso "01 - Song.wav"
+
+``extract`` writes WAVE files for audio tracks, raw ``.bin`` files for data
+tracks, and ``.iso`` files for MODE1 user data into a new directory. See
+:doc:`cue` for the accepted inputs.
+
+ZIP archives
+------------
+
+.. code-block:: console
+
+   zemer zip list --json collection.zip
+   zemer zip test collection.zip
+   zemer zip extract collection.zip collection
+   zemer zip create collection.zip album-folder notes.txt
+
+See :doc:`zip` for the supported methods and extraction safeguards.

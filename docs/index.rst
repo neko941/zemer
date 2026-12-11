@@ -59,6 +59,7 @@ vectors pass bit-exactly at DSD64/128/256.
    ogg
    cue
    iso9660
+   zip
    cli
    architecture
    api

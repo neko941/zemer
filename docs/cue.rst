@@ -23,11 +23,35 @@ references are relative to the CUE file. Track titles and performers are read
 from RIFF INFO tags when present; otherwise the file name supplies the title.
 The output CUE file must not already exist.
 
-The current workflow accepts UTF-8 or Shift-JIS text, ``FILE ... WAVE``, and
-``TRACK ... AUDIO`` entries. CUE positions use 75 frames per second. A position
+The ``split`` and ``create`` workflow accepts UTF-8 or Shift-JIS text,
+``FILE ... WAVE``, and ``TRACK ... AUDIO`` entries. CUE positions use 75 frames per second. A position
 must land exactly on a PCM sample frame; Zemer reports an error instead of
-rounding. The parser does not decode non-WAV files referenced by a CUE sheet or
-non-audio disc tracks. CUE inputs are limited to 16 MiB; the CLI enforces this
+rounding. This workflow does not decode non-WAV files or non-audio disc tracks;
+BIN/CUE images are handled by the commands below. CUE inputs are limited to 16 MiB; the CLI enforces this
 limit before reading the complete sheet. Use ``CUEFile::to_cue_string()`` to
 serialize a model with validation for line breaks, timestamp ranges, and track
 references.
+
+BIN/CUE disc images
+-------------------
+
+``DiscSheet`` reads CUE sheets for disc images: ``BINARY``, ``MOTOROLA``,
+``WAVE``, ``AIFF`` and ``MP3`` file types and ``AUDIO``, ``CDG``,
+``MODE1/2048``, ``MODE1/2352``, ``MODE2/2048``, ``MODE2/2324``,
+``MODE2/2336`` and ``MODE2/2352`` tracks. ``layout`` maps each track to a byte
+range of its file using that track's sector size.
+
+.. code-block:: console
+
+   zemer bincue inspect [--json] image.cue
+   zemer bincue extract [--json] image.cue new-output-directory
+   zemer bincue create [--json] output.cue track.wav-or-track.iso...
+
+``extract`` writes each audio track as a 44.1 kHz 16-bit stereo WAVE file
+(byte-swapping ``MOTOROLA`` files), each data track as a raw ``.bin`` file,
+and the 2048-byte user data of ``MODE1/2352`` and ``MODE1/2048`` tracks as an
+``.iso`` file, plus a CUE sheet that keeps flags, ISRC codes, gaps and
+indexes. ``create`` writes one ``.bin`` per input: WAVE inputs must be 44.1 kHz
+16-bit stereo and are padded to whole 2352-byte sectors; ISO inputs must be a
+multiple of 2048 bytes and become ``MODE1/2048`` tracks. Created images carry
+no EDC/ECC and no pregap between data and audio tracks.
