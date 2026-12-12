@@ -1,0 +1,10 @@
+[package]
+name = "zemer-sbr"
+description = "Spectral band replication and parametric stereo (HE-AAC v1 and v2) for Zemer, from aac-decoder"
+version.workspace = true
+edition = "2024"
+license = "MIT"
+rust-version.workspace = true
+
+[lib]
+name = "sbr"

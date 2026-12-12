@@ -11,6 +11,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // Modified for Zemer: ported from symphonia-codec-aac 0.5.5; imports adapted to zemer-symphonia-core, the Symphonia Decoder trait replaced by a crate-internal API and the code reformatted.
+// Further modified for Zemer: channel configurations 3 to 7, the SBR and PS
+// signalling of the AudioSpecificConfig, and a record of each block's
+// elements and SBR payloads for the SBR tool.
 
 use symphonia_core::audio::{AudioBuffer, Signal, SignalSpec};
 use symphonia_core::errors::{unsupported_error, Result};
@@ -26,14 +29,75 @@ mod window;
 use crate::common::*;
 use common::*;
 
+/// What an AudioSpecificConfig says of spectral band replication (SBR).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SbrSignal {
+    /// It does not say: the stream may carry SBR data (implicit signalling).
+    Unsignalled,
+    /// The stream carries no SBR data.
+    Absent,
+    /// The stream carries SBR data, and the output has this sample rate.
+    Present { sample_rate: u32 },
+}
+
+/// What an AudioSpecificConfig says of parametric stereo (PS).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PsSignal {
+    /// It does not say: a mono stream with SBR may carry PS data.
+    Unsignalled,
+    /// The stream carries no PS data.
+    Absent,
+    /// The stream carries PS data.
+    Present,
+}
+
+/// The kind of an audio channel element of a raw data block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ElementKind {
+    /// A single channel element.
+    Single,
+    /// A channel pair element.
+    Pair,
+    /// A low frequency enhancement channel element.
+    Lfe,
+}
+
+/// An audio channel element of the last decoded block: its kind and its
+/// first channel in the decoder's output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockElement {
+    pub kind: ElementKind,
+    pub channel: usize,
+}
+
+/// An SBR `extension_payload()` of the last decoded block: the bits after
+/// its `extension_type`, and whether that is `EXT_SBR_DATA_CRC`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SbrPayloadBits {
+    /// The number of audio channel elements before its fill element.
+    pub after: usize,
+    pub bits: std::ops::Range<usize>,
+    pub crc: bool,
+}
+
+/// The elements and the SBR payloads of the last decoded block.
+#[derive(Clone, Debug, Default)]
+pub struct BlockInfo {
+    pub elements: Vec<BlockElement>,
+    pub sbr: Vec<SbrPayloadBits>,
+}
+
+/// `EXT_SBR_DATA` and `EXT_SBR_DATA_CRC` (ISO/IEC 14496-3, Table 4.121).
+const EXT_SBR_DATA: u32 = 13;
+const EXT_SBR_DATA_CRC: u32 = 14;
+
 struct M4AInfo {
     otype: M4AType,
     srate: u32,
     channels: usize,
     samples: usize,
-    sbr_ps_info: Option<(u32, usize)>,
-    sbr_present: bool,
-    ps_present: bool,
+    sbr: SbrSignal,
+    ps: PsSignal,
 }
 
 impl M4AInfo {
@@ -43,9 +107,8 @@ impl M4AInfo {
             srate: 0,
             channels: 0,
             samples: 0,
-            sbr_ps_info: Option::None,
-            sbr_present: false,
-            ps_present: false,
+            sbr: SbrSignal::Unsignalled,
+            ps: PsSignal::Unsignalled,
         }
     }
 
@@ -66,10 +129,7 @@ impl M4AInfo {
     fn read_sampling_frequency<B: ReadBitsLtr>(bs: &mut B) -> Result<u32> {
         match bs.read_bits_leq32(4)? {
             idx if idx < 15 => Ok(AAC_SAMPLE_RATES[idx as usize]),
-            _ => {
-                let srate = (0xf << 20) & bs.read_bits_leq32(20)?;
-                Ok(srate)
-            }
+            _ => Ok(bs.read_bits_leq32(24)?),
         }
     }
 
@@ -92,17 +152,22 @@ impl M4AInfo {
 
         self.channels = Self::read_channel_config(&mut bs)?;
 
-        if (self.otype == M4AType::Sbr) || (self.otype == M4AType::PS) {
+        // Hierarchical signalling of SBR and PS (ISO/IEC 14496-3, 1.6.5.2).
+        let hierarchical = (self.otype == M4AType::Sbr) || (self.otype == M4AType::PS);
+        if hierarchical {
+            if self.otype == M4AType::PS {
+                self.ps = PsSignal::Present;
+            }
             let ext_srate = Self::read_sampling_frequency(&mut bs)?;
+            validate!(ext_srate > 0);
+            self.sbr = SbrSignal::Present {
+                sample_rate: ext_srate,
+            };
             self.otype = Self::read_object_type(&mut bs)?;
 
-            let ext_chans = if self.otype == M4AType::ER_BSAC {
-                Self::read_channel_config(&mut bs)?
-            } else {
-                0
-            };
-
-            self.sbr_ps_info = Some((ext_srate, ext_chans));
+            if self.otype == M4AType::ER_BSAC {
+                let _ext_chans = Self::read_channel_config(&mut bs)?;
+            }
         }
 
         match self.otype {
@@ -239,32 +304,30 @@ impl M4AInfo {
             _ => {}
         };
 
-        if self.sbr_ps_info.is_some() && (bs.bits_left() >= 16) {
-            let sync = bs.read_bits_leq32(11)?;
-
-            if sync == 0x2B7 {
-                let ext_otype = Self::read_object_type(&mut bs)?;
-                if ext_otype == M4AType::Sbr {
-                    self.sbr_present = bs.read_bool()?;
-                    if self.sbr_present {
-                        let _ext_srate = Self::read_sampling_frequency(&mut bs)?;
-                        if bs.bits_left() >= 12 {
-                            let sync = bs.read_bits_leq32(11)?;
-                            if sync == 0x548 {
-                                self.ps_present = bs.read_bool()?;
-                            }
-                        }
+        // Backward compatible signalling of SBR and PS (ISO/IEC 14496-3,
+        // 1.6.5.2 and 1.6.6.2), in what follows the GASpecificConfig.
+        if !hierarchical && bs.bits_left() >= 16 && bs.read_bits_leq32(11)? == 0x2B7 {
+            if Self::read_object_type(&mut bs)? == M4AType::Sbr {
+                self.sbr = if bs.read_bool()? {
+                    let ext_srate = Self::read_sampling_frequency(&mut bs)?;
+                    validate!(ext_srate > 0);
+                    SbrSignal::Present {
+                        sample_rate: ext_srate,
                     }
-                }
-                if ext_otype == M4AType::PS {
-                    self.sbr_present = bs.read_bool()?;
-                    if self.sbr_present {
-                        let _ext_srate = Self::read_sampling_frequency(&mut bs)?;
-                    }
-                    let _ext_channels = bs.read_bits_leq32(4)?;
+                } else {
+                    SbrSignal::Absent
+                };
+                if bs.bits_left() >= 12 && bs.read_bits_leq32(11)? == 0x548 {
+                    self.ps = if bs.read_bool()? {
+                        PsSignal::Present
+                    } else {
+                        PsSignal::Absent
+                    };
                 }
             }
         }
+        // PS data is carried in SBR data, so the two must agree.
+        validate!(!(self.ps == PsSignal::Present && self.sbr == SbrSignal::Absent));
 
         Ok(())
     }
@@ -291,6 +354,7 @@ pub struct AacDecoder {
     dsp: dsp::Dsp,
     sbinfo: GASubbandInfo,
     buf: AudioBuffer<f32>,
+    block: BlockInfo,
 }
 
 impl AacDecoder {
@@ -306,9 +370,15 @@ impl AacDecoder {
         Ok(())
     }
 
-    fn decode_ga<B: ReadBitsLtr + FiniteBitStream>(&mut self, bs: &mut B) -> Result<()> {
+    fn decode_ga<B: ReadBitsLtr + FiniteBitStream>(
+        &mut self,
+        bs: &mut B,
+        total_bits: usize,
+    ) -> Result<()> {
         let mut cur_pair = 0;
         let mut cur_ch = 0;
+        self.block.elements.clear();
+        self.block.sbr.clear();
         while bs.bits_left() > 3 {
             let id = bs.read_bits_leq32(3)?;
 
@@ -318,6 +388,10 @@ impl AacDecoder {
                     let _tag = bs.read_bits_leq32(4)?;
                     self.set_pair(cur_pair, cur_ch, false)?;
                     self.pairs[cur_pair].decode_ga_sce(bs, self.m4ainfo.otype)?;
+                    self.block.elements.push(BlockElement {
+                        kind: ElementKind::Single,
+                        channel: cur_ch,
+                    });
                     cur_pair += 1;
                     cur_ch += 1;
                 }
@@ -326,6 +400,10 @@ impl AacDecoder {
                     let _tag = bs.read_bits_leq32(4)?;
                     self.set_pair(cur_pair, cur_ch, true)?;
                     self.pairs[cur_pair].decode_ga_cpe(bs, self.m4ainfo.otype)?;
+                    self.block.elements.push(BlockElement {
+                        kind: ElementKind::Pair,
+                        channel: cur_ch,
+                    });
                     cur_pair += 1;
                     cur_ch += 2;
                 }
@@ -338,6 +416,10 @@ impl AacDecoder {
                     let _tag = bs.read_bits_leq32(4)?;
                     self.set_pair(cur_pair, cur_ch, false)?;
                     self.pairs[cur_pair].decode_ga_sce(bs, self.m4ainfo.otype)?;
+                    self.block.elements.push(BlockElement {
+                        kind: ElementKind::Lfe,
+                        channel: cur_ch,
+                    });
                     cur_pair += 1;
                     cur_ch += 1;
                 }
@@ -365,9 +447,19 @@ impl AacDecoder {
                         count += bs.read_bits_leq32(8)? as usize;
                         count -= 1;
                     }
-                    for _ in 0..count {
-                        // ext payload
-                        bs.ignore_bits(8)?;
+                    if count > 0 {
+                        let start = total_bits - bs.bits_left() as usize;
+                        let end = start + 8 * count;
+                        let extension_type = bs.read_bits_leq32(4)?;
+                        if extension_type == EXT_SBR_DATA || extension_type == EXT_SBR_DATA_CRC {
+                            self.block.sbr.push(SbrPayloadBits {
+                                after: self.block.elements.len(),
+                                bits: start + 4..end,
+                                crc: extension_type == EXT_SBR_DATA_CRC,
+                            });
+                        }
+                        // The rest of the extension payload.
+                        bs.ignore_bits(8 * count as u32 - 4)?;
                     }
                 }
                 7 => {
@@ -400,7 +492,7 @@ impl AacDecoder {
 
         // Choose decode step based on the object type.
         match self.m4ainfo.otype {
-            M4AType::Lc => self.decode_ga(&mut bs)?,
+            M4AType::Lc => self.decode_ga(&mut bs, packet.len() * 8)?,
             _ => return unsupported_error("aac: object type"),
         }
 
@@ -432,8 +524,11 @@ impl AacDecoder {
         if (m4ainfo.otype != M4AType::Lc) || (m4ainfo.samples != 1024) {
             return unsupported_error("aac: only AAC-LC with 1024-sample frames is supported");
         }
-        if m4ainfo.channels == 0 || m4ainfo.channels > 2 {
-            return unsupported_error("aac: only mono and stereo are supported");
+        if m4ainfo.channels == 0 {
+            return unsupported_error("aac: program config element");
+        }
+        if map_channels(m4ainfo.channels as u32).is_none() {
+            return unsupported_error("aac: channel configuration");
         }
         validate!(m4ainfo.srate > 0);
 
@@ -451,6 +546,7 @@ impl AacDecoder {
             dsp: dsp::Dsp::new(),
             sbinfo: GASubbandInfo::find(srate),
             buf: AudioBuffer::new(duration, spec),
+            block: BlockInfo::default(),
         })
     }
 
@@ -462,6 +558,26 @@ impl AacDecoder {
     /// Returns the number of output channels.
     pub fn channels(&self) -> usize {
         self.m4ainfo.channels
+    }
+
+    /// What the configuration says of SBR.
+    pub fn sbr_signal(&self) -> SbrSignal {
+        self.m4ainfo.sbr
+    }
+
+    /// What the configuration says of PS.
+    pub fn ps_signal(&self) -> PsSignal {
+        self.m4ainfo.ps
+    }
+
+    /// The output of the last decoded block.
+    pub fn decode_output(&self) -> &AudioBuffer<f32> {
+        &self.buf
+    }
+
+    /// The elements and SBR payloads of the last decoded block.
+    pub fn block(&self) -> &BlockInfo {
+        &self.block
     }
 
     /// Clears the overlap state, as after a seek.

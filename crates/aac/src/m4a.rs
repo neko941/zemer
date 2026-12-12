@@ -9,7 +9,7 @@ use std::io::{Read, Seek};
 use mp4::{AudioCodec, AudioTrack, Gapless, Mp4Reader};
 use zemer_core::{AudioDecoder, AudioError, AudioSpec, Metadata, PcmBuffer, Samples};
 
-use crate::adts::AacFrameDecoder;
+use crate::frame::AacFrameDecoder;
 
 const MAX_READ_FRAMES: usize = 1 << 16;
 
@@ -70,33 +70,55 @@ impl<R: Read + Seek> Mp4AacDecoder<R> {
         } else {
             AacFrameDecoder::new_lc(found.sample_rate, found.channels)?
         };
-        let spec = frame_decoder.spec();
-        let gapless = found.gapless(spec.sample_rate());
         let info = Mp4AacInfo {
             track_id: found.id,
             stored_sample_rate: found.sample_rate,
             stored_channels: found.channels,
             decoder_config: decoder_config.clone(),
             access_units: found.samples().len(),
-            gapless,
+            gapless: None,
             fragmented: reader.is_fragmented(),
         };
         let sample_count = found.samples().len();
-        Ok(Self {
+        let mut decoder = Self {
             reader,
             track,
             next_sample: 0,
             sample_count,
+            spec: frame_decoder.spec(),
             frame_decoder,
-            spec,
             info,
             packet: Vec::new(),
             ready: Vec::new(),
             ready_pos: 0,
-            skip: gapless.map_or(0, |gapless| gapless.priming),
-            remaining: gapless.and_then(|gapless| gapless.length),
+            skip: 0,
+            remaining: None,
             concealed_frames: 0,
-        })
+        };
+        // The first access unit decides whether the stream carries SBR data
+        // where the configuration does not say, and so the output's rate,
+        // by which the gapless information is read.
+        let first = decoder.decode_unit()?;
+        decoder.spec = decoder.frame_decoder.spec();
+        let gapless = decoder.reader.tracks()[track].gapless(decoder.spec.sample_rate());
+        decoder.info.gapless = gapless;
+        decoder.skip = gapless.map_or(0, |gapless| gapless.priming);
+        decoder.remaining = gapless.and_then(|gapless| gapless.length);
+        if let Some(frames) = first {
+            decoder.trim(frames, usize::from(decoder.spec.channels()));
+        }
+        Ok(decoder)
+    }
+
+    /// Whether the track is decoded with spectral band replication (HE-AAC).
+    pub fn sbr(&self) -> bool {
+        self.frame_decoder.sbr()
+    }
+
+    /// Whether the output is the parametric stereo of a mono core
+    /// (HE-AAC v2).
+    pub fn parametric_stereo(&self) -> bool {
+        self.frame_decoder.parametric_stereo()
     }
 
     pub fn info(&self) -> &Mp4AacInfo {
@@ -119,31 +141,44 @@ impl<R: Read + Seek> Mp4AacDecoder<R> {
     }
 
     fn decode_next(&mut self) -> Result<bool, AudioError> {
-        if self.next_sample >= self.sample_count || self.remaining == Some(0) {
+        if self.remaining == Some(0) {
             return Ok(false);
+        }
+        match self.decode_unit()? {
+            Some(frames) => {
+                self.trim(frames, usize::from(self.spec.channels()));
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Decodes the next access unit into `ready`, or silence in its place if
+    /// it cannot be decoded, and gives the frames it added.
+    fn decode_unit(&mut self) -> Result<Option<usize>, AudioError> {
+        if self.next_sample >= self.sample_count {
+            return Ok(None);
         }
         self.reader
             .read_sample(self.track, self.next_sample, &mut self.packet)?;
         self.next_sample += 1;
-        let channels = usize::from(self.spec.channels());
-        let frames = match self.frame_decoder.decode(&self.packet) {
-            Ok(block) => {
-                let Samples::F32(samples) = block.samples() else {
-                    unreachable!("the AAC decoder produces Float32");
-                };
-                self.ready.extend_from_slice(samples);
-                block.frames()
-            }
+        let start = self.ready.len();
+        match self
+            .frame_decoder
+            .decode_into(&self.packet, &mut self.ready)
+        {
+            Ok(()) => {}
             Err(AudioError::Io(error)) => return Err(AudioError::Io(error)),
             Err(_) => {
                 self.concealed_frames += 1;
+                let channels = usize::from(self.frame_decoder.spec().channels());
                 let frames = self.frame_decoder.frames_per_packet();
-                self.ready.resize(self.ready.len() + frames * channels, 0.0);
-                frames
+                self.ready.truncate(start);
+                self.ready.resize(start + frames * channels, 0.0);
             }
-        };
-        self.trim(frames, channels);
-        Ok(true)
+        }
+        let channels = usize::from(self.frame_decoder.spec().channels());
+        Ok(Some((self.ready.len() - start) / channels))
     }
 
     /// Applies the priming and length limits to the frames just appended.

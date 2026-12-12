@@ -28,8 +28,10 @@
 mod aac;
 mod adts;
 mod common;
+mod frame;
 mod m4a;
 
 pub use ::mp4::Gapless;
-pub use adts::{AacDecoder, AacFrameDecoder, AdtsStreamInfo};
+pub use adts::{AacDecoder, AdtsStreamInfo};
+pub use frame::AacFrameDecoder;
 pub use m4a::{Mp4AacDecoder, Mp4AacInfo};

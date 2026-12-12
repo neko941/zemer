@@ -52,6 +52,7 @@ dependencies = [
  "zemer-core",
  "zemer-id3",
  "zemer-mp4",
+ "zemer-sbr",
  "zemer-symphonia-core",
 ]
 
@@ -222,6 +223,10 @@ version = "0.7.0"
 dependencies = [
  "zemer-pcm",
 ]
+
+[[package]]
+name = "zemer-sbr"
+version = "0.7.0"
 
 [[package]]
 name = "zemer-symphonia-core"

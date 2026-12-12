@@ -7,16 +7,13 @@
 
 use std::io::{self, Read};
 
-use symphonia_core::audio::{AudioBuffer, Signal};
-use symphonia_core::errors::Error as SymphoniaError;
-use zemer_core::{AudioDecoder, AudioError, AudioSpec, Metadata, PcmBuffer, SampleFormat, Samples};
+use zemer_core::{AudioDecoder, AudioError, AudioSpec, Metadata, PcmBuffer, Samples};
 
-use crate::aac;
 use crate::common::AAC_SAMPLE_RATES;
+use crate::frame::{configuration_channels, AacFrameDecoder};
 
 const READ_CHUNK: usize = 64 * 1024;
 const MAX_READ_FRAMES: usize = 1 << 16;
-const SAMPLES_PER_FRAME: usize = 1024;
 /// How far into the stream the first frame may start, after any ID3v2 tags.
 const MAX_LEADING_JUNK: u64 = 4 * 1024 * 1024;
 /// ID3v2 tags larger than this are skipped rather than parsed.
@@ -94,86 +91,6 @@ impl AdtsHeader {
     }
 }
 
-fn map_error(error: SymphoniaError) -> AudioError {
-    match error {
-        SymphoniaError::Unsupported(message) => AudioError::Unsupported(message),
-        SymphoniaError::DecodeError(message) => AudioError::InvalidData(message),
-        SymphoniaError::IoError(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
-            AudioError::InvalidData("AAC frame ends early")
-        }
-        SymphoniaError::IoError(error) => AudioError::Io(error),
-        _ => AudioError::InvalidData("AAC frame could not be decoded"),
-    }
-}
-
-fn interleave(buffer: &AudioBuffer<f32>, channels: usize, out: &mut Vec<f32>) {
-    let frames = buffer.frames();
-    let start = out.len();
-    out.resize(start + frames * channels, 0.0);
-    for channel in 0..channels {
-        for (index, sample) in buffer.chan(channel).iter().enumerate() {
-            out[start + index * channels + channel] = *sample;
-        }
-    }
-}
-
-fn output_spec(sample_rate: u32, channels: usize) -> Result<AudioSpec, AudioError> {
-    // Front centre for mono, front left and right for stereo, as in WAVE.
-    Ok(AudioSpec::new_with_speaker_mask(
-        sample_rate,
-        channels as u16,
-        SampleFormat::Float32,
-        Some(if channels == 1 { 0x4 } else { 0x3 }),
-    )?)
-}
-
-/// Decoder for raw AAC-LC frames, as carried by MP4 and other containers.
-pub struct AacFrameDecoder {
-    inner: aac::AacDecoder,
-    spec: AudioSpec,
-}
-
-impl AacFrameDecoder {
-    /// Creates a decoder from an MPEG-4 AudioSpecificConfig (for example the
-    /// payload of an MP4 `esds` decoder-specific descriptor).
-    pub fn from_audio_specific_config(config: &[u8]) -> Result<Self, AudioError> {
-        let inner = aac::AacDecoder::from_audio_specific_config(config).map_err(map_error)?;
-        let spec = output_spec(inner.sample_rate(), inner.channels())?;
-        Ok(Self { inner, spec })
-    }
-
-    /// Creates an AAC-LC decoder for the given sample rate and channel count.
-    pub fn new_lc(sample_rate: u32, channels: u16) -> Result<Self, AudioError> {
-        let inner =
-            aac::AacDecoder::new_lc(sample_rate, usize::from(channels)).map_err(map_error)?;
-        let spec = output_spec(inner.sample_rate(), inner.channels())?;
-        Ok(Self { inner, spec })
-    }
-
-    pub fn spec(&self) -> AudioSpec {
-        self.spec
-    }
-
-    /// Output sample frames produced by each decoded access unit.
-    pub fn frames_per_packet(&self) -> usize {
-        SAMPLES_PER_FRAME
-    }
-
-    /// Decodes one raw frame into 1024 interleaved sample frames.
-    pub fn decode(&mut self, frame: &[u8]) -> Result<PcmBuffer, AudioError> {
-        let channels = usize::from(self.spec.channels());
-        let buffer = self.inner.decode(frame).map_err(map_error)?;
-        let mut samples = Vec::with_capacity(SAMPLES_PER_FRAME * channels);
-        interleave(buffer, channels, &mut samples);
-        Ok(PcmBuffer::new(self.spec, Samples::F32(samples))?)
-    }
-
-    /// Clears the overlap state, as after a seek.
-    pub fn reset(&mut self) {
-        self.inner.reset();
-    }
-}
-
 /// Streaming ADTS (`.aac`) reader and AAC-LC decoder producing interleaved Float32.
 ///
 /// ADTS carries no gapless information, so the encoder's priming samples are
@@ -185,7 +102,7 @@ pub struct AacDecoder<R> {
     eof: bool,
     consumed: u64,
     first: AdtsHeader,
-    inner: aac::AacDecoder,
+    inner: AacFrameDecoder,
     spec: AudioSpec,
     metadata: Metadata,
     info: AdtsStreamInfo,
@@ -217,19 +134,16 @@ impl<R: Read> AacDecoder<R> {
                 "ADTS streams with an in-band channel configuration are not supported",
             ));
         }
-        if first.channel_config > 2 {
-            return Err(AudioError::Unsupported(
-                "only mono and stereo AAC streams are supported",
-            ));
-        }
-        let channels = usize::from(first.channel_config);
-        let inner = aac::AacDecoder::new_lc(first.sample_rate(), channels).map_err(map_error)?;
-        let spec = output_spec(first.sample_rate(), channels)?;
+        let channels = configuration_channels(first.channel_config).ok_or(
+            AudioError::Unsupported("AAC channel configuration is not supported"),
+        )?;
+        let inner = AacFrameDecoder::new_lc(first.sample_rate(), channels)?;
+        let spec = inner.spec();
         let info = AdtsStreamInfo {
             mpeg_version: if first.mpeg2 { 2 } else { 4 },
             object_type: first.profile + 1,
             sample_rate: first.sample_rate(),
-            channels: channels as u16,
+            channels,
             has_crc: !first.protection_absent,
         };
         let Reader {
@@ -239,7 +153,7 @@ impl<R: Read> AacDecoder<R> {
             eof,
             consumed,
         } = reader;
-        Ok(Self {
+        Self {
             input,
             buf,
             pos,
@@ -254,7 +168,29 @@ impl<R: Read> AacDecoder<R> {
             ready_pos: 0,
             finished: false,
             concealed_frames: 0,
-        })
+        }
+        .primed()
+    }
+
+    /// Decodes the first frame, which decides whether the stream carries SBR
+    /// data and so the output's format.
+    fn primed(mut self) -> Result<Self, AudioError> {
+        if !self.decode_next_frame()? {
+            self.finished = true;
+        }
+        self.spec = self.inner.spec();
+        Ok(self)
+    }
+
+    /// Whether the stream is decoded with spectral band replication (HE-AAC).
+    pub fn sbr(&self) -> bool {
+        self.inner.sbr()
+    }
+
+    /// Whether the output is the parametric stereo of a mono core
+    /// (HE-AAC v2).
+    pub fn parametric_stereo(&self) -> bool {
+        self.inner.parametric_stereo()
     }
 
     /// Stream parameters read from the first frame header.
@@ -292,28 +228,32 @@ impl<R: Read> AacDecoder<R> {
             reader.advance(header.frame_len);
             break (header, frame);
         };
-        let channels = usize::from(self.spec.channels());
+        let channels = usize::from(self.inner.spec().channels());
+        let frames = self.inner.frames_per_packet();
         let blocks = usize::from(header.raw_blocks);
         if blocks != 1 {
             // Several raw blocks in one frame cannot be split without their
             // position table; keep the timing with silence.
             self.concealed_frames += blocks as u64;
             let start = self.ready.len();
-            self.ready
-                .resize(start + blocks * SAMPLES_PER_FRAME * channels, 0.0);
+            self.ready.resize(start + blocks * frames * channels, 0.0);
             return Ok(true);
         }
-        match self.inner.decode(&frame[header.header_len()..]) {
-            Ok(buffer) => interleave(buffer, channels, &mut self.ready),
-            Err(SymphoniaError::IoError(error)) if error.kind() != io::ErrorKind::UnexpectedEof => {
-                return Err(error.into());
-            }
+        let start = self.ready.len();
+        match self
+            .inner
+            .decode_into(&frame[header.header_len()..], &mut self.ready)
+        {
+            Ok(()) => {}
+            Err(AudioError::Io(error)) => return Err(AudioError::Io(error)),
             Err(_) => {
                 // Replace a frame that cannot be decoded with silence so the
                 // following frames keep their timing.
                 self.concealed_frames += 1;
-                let start = self.ready.len();
-                self.ready.resize(start + SAMPLES_PER_FRAME * channels, 0.0);
+                let channels = usize::from(self.inner.spec().channels());
+                let frames = self.inner.frames_per_packet();
+                self.ready.truncate(start);
+                self.ready.resize(start + frames * channels, 0.0);
             }
         }
         Ok(true)
