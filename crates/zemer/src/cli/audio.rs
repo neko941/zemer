@@ -1210,9 +1210,14 @@ pub(super) fn open_decoder(
     if mp4::sniff(&head[..head_len]) {
         let decoder = Mp4AacDecoder::new(io::BufReader::new(file))
             .map_err(|error| cli_audio_error(error, path))?;
+        let format = match (decoder.sbr(), decoder.parametric_stereo()) {
+            (_, true) => "mp4-he-aac-v2",
+            (true, false) => "mp4-he-aac",
+            (false, false) => "mp4-aac",
+        };
         return Ok(AudioInput {
             decoder: Box::new(decoder),
-            format: "mp4-aac",
+            format,
             container: None,
             aiff_comments: None,
             aiff_markers: None,
@@ -1390,9 +1395,14 @@ pub(super) fn open_decoder(
     } else if mpeg == Some(MpegAudioKind::Adts) {
         let decoder = AacDecoder::new(io::BufReader::new(file))
             .map_err(|error| cli_audio_error(error, path))?;
+        let format = match (decoder.sbr(), decoder.parametric_stereo()) {
+            (_, true) => "he-aac-v2",
+            (true, false) => "he-aac",
+            (false, false) => "aac",
+        };
         Ok(AudioInput {
             decoder: Box::new(decoder),
-            format: "aac",
+            format,
             container: None,
             aiff_comments: None,
             aiff_markers: None,

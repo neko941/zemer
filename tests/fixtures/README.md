@@ -944,3 +944,47 @@ that a track Zemer cannot decode is reported as unsupported.
 | `aac/lc-44k-stereo-fragmented.m4a` | `f48b3d28c11cbb4f428bee2abb6f5c7ef356179ff876b15810787604ce01a455` |
 | `aac/lc-44k-stereo-fragmented-m4a.f32` | `b7a70eb62c2ff437e5066dbfc9a1211e9e7bd84d1d8dc343b578904f471e0d1b` |
 | `aac/alac-44k-mono.m4a` | `caf85434ee9b200d19cdd4720a78a1bf2f258cc08045d029f2f3a5b6244e264e` |
+
+## HE-AAC and multichannel AAC
+
+These clips come from the Fraunhofer FDK AAC encoder (encoder library 4.0.0, as
+bundled by the `fdk-aac-sys` 0.5.0 crate), driven by a small test program
+outside this repository. The stereo and mono sources are 0.5-second
+synthetic signals from FFmpeg's `aevalsrc` at 44.1 kHz: tones at 440 and
+660 Hz, a sweep from 300 Hz, and tones at 3, 9 and 12 kHz, so the SBR band
+carries signal. The 5.1 source is 0.3 seconds at 48 kHz with a distinct tone
+in each channel (300, 500, 700, 80, 1100 and 1300 Hz in WAVE order), so a
+swapped channel shows.
+
+- `aac/he-44k-stereo.aac`: HE-AAC (AOT 5), 48 kbit/s, ADTS. ADTS signals
+  the 22.05 kHz AAC-LC core, so SBR is found in the stream (implicit
+  signalling).
+- `aac/hev2-44k-stereo.aac`: HE-AAC v2 (AOT 29, SBR and parametric stereo),
+  32 kbit/s, ADTS, a mono core.
+- `aac/he-44k-mono.aac`: HE-AAC mono, 32 kbit/s, ADTS. Nothing signals that
+  it carries no PS data, so it decodes to two channels, as with FFmpeg.
+- `aac/lc-48k-5.1.aac`: AAC-LC 5.1 (channel configuration 6), 320 kbit/s,
+  ADTS.
+- `aac/hev2-44k-stereo-explicit.m4a`: the HE-AAC v2 stream as raw access
+  units with the encoder's hierarchical AudioSpecificConfig (`eb 8a 08 00`,
+  AOT 29), written into a minimal M4A by `tests/scripts/make_m4a.py` with a
+  44.1 kHz timescale and no edit list.
+
+Each `.f32` file is FFmpeg 6.1.1's decode of the clip of the same name as
+little-endian interleaved Float32, used as the reference by
+`tests/aac_he.rs`. FFmpeg decodes the parametric stereo's right channel
+slightly differently (below -45 dB), and its noise substitution differs from
+Zemer's, so the tests compare signal-to-error ratios.
+
+| File | SHA-256 |
+| --- | --- |
+| `aac/he-44k-stereo.aac` | `ab3b86ff624023a11796cda45a984fdce7cbb9f2b814d488c7a8e4c194c785b3` |
+| `aac/he-44k-stereo.f32` | `061317b179dbbef4330e2d3e665ea6305d3f238b60d9003b54c2278a04ec44e1` |
+| `aac/hev2-44k-stereo.aac` | `8d4f70df765dc17d9bb6c679c600366613e419b7d87766a03872ddfb5e58563a` |
+| `aac/hev2-44k-stereo.f32` | `511e965a9abc9dc56d7488827f1ba9194632b6e79f5d2b855c023119c1f7836b` |
+| `aac/he-44k-mono.aac` | `5833564e540e5f76b0461a3adbd19280253411c7e01b322e7ee7c09f1320d1c7` |
+| `aac/he-44k-mono.f32` | `d27e49196f0bb6979f339ebb0e46c722238295f47719ebc01e035b3b571eddc8` |
+| `aac/lc-48k-5.1.aac` | `ce3bc374f8a9d8c27171da29c715e29948b100073d6c679fe37d5d026ce0672f` |
+| `aac/lc-48k-5.1.f32` | `6694c5ae9aa7831d09524734da4926f6a7e37011b9eaee983f280ce032cf9936` |
+| `aac/hev2-44k-stereo-explicit.m4a` | `0ad2c715a6531976c84f93a2a903dc5bdcad54228bf6a67c6e90377876a37663` |
+| `aac/hev2-44k-stereo-explicit.f32` | `4fbde812d77e4d4a769497608737cad205e6f270e843084b9459ee1c4e577c08` |

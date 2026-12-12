@@ -1,6 +1,6 @@
 [package]
 name = "zemer-aac"
-description = "AAC-LC decoder with an ADTS reader for Zemer, ported from Symphonia"
+description = "AAC-LC, HE-AAC and HE-AAC v2 decoder with ADTS and MP4 readers for Zemer, ported from Symphonia"
 version.workspace = true
 edition = "2021"
 license = "MPL-2.0"

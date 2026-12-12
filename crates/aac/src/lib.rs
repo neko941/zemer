@@ -6,20 +6,26 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
 // Modified for Zemer: ported from symphonia-codec-aac 0.5.5. The format
-// reader and codec registry are replaced by `AacDecoder` and
-// `AacFrameDecoder`.
+// reader and codec registry are replaced by `AacDecoder`, `Mp4AacDecoder`
+// and `AacFrameDecoder`.
 
-//! AAC-LC decoding for Zemer.
+//! AAC decoding for Zemer: AAC-LC, HE-AAC (SBR) and HE-AAC v2 (SBR and
+//! parametric stereo), mono to 7.1, from ADTS streams and MP4 files.
 //!
-//! The decoding code is ported from Symphonia's `symphonia-codec-aac` and is
+//! The AAC-LC core is ported from Symphonia's `symphonia-codec-aac` and is
 //! distributed under the Mozilla Public License 2.0, unlike most of Zemer.
-//! [`AacDecoder`] reads an ADTS stream, such as an `.aac` file.
-//! [`AacFrameDecoder`] decodes raw AAC frames for a container that carries
-//! an AudioSpecificConfig, such as MP4.
+//! The SBR and PS tools come from the MIT-licensed `zemer-sbr` crate.
 //!
-//! Only the Low Complexity profile, mono or stereo, is supported. HE-AAC
-//! (SBR and parametric stereo) streams decode their AAC-LC core only, at half
-//! the output sample rate, when the transport signals AAC-LC.
+//! - [`AacDecoder`] reads an ADTS stream, such as an `.aac` file.
+//! - [`Mp4AacDecoder`] reads the first AAC track of an MP4 or M4A file and
+//!   removes the encoder delay and padding that the file records.
+//! - [`AacFrameDecoder`] decodes raw AAC frames for any container that
+//!   carries an AudioSpecificConfig.
+//!
+//! Output is interleaved Float32 in WAVE channel order, with a speaker mask.
+//! Not supported: other object types (AAC Main, SSR, LTP, ER, LD, ELD, USAC),
+//! 960-sample frames, coupling channel elements, and channel layouts given
+//! by a program config element.
 
 #![forbid(unsafe_code)]
 #![allow(clippy::all)]

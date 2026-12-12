@@ -25,8 +25,10 @@ const ADTS_HEADER_LEN: usize = 7;
 pub struct AdtsStreamInfo {
     /// 2 for MPEG-2 AAC, 4 for MPEG-4 AAC.
     pub mpeg_version: u8,
-    /// Audio object type: 2 is AAC-LC.
+    /// Audio object type of the core: 2 is AAC-LC, also for HE-AAC.
     pub object_type: u8,
+    /// The core's sample rate and channel count, half the output's rate with
+    /// SBR and one channel fewer with parametric stereo.
     pub sample_rate: u32,
     pub channels: u16,
     /// Whether the frames carry a CRC. The CRC is skipped, not checked.
@@ -91,7 +93,10 @@ impl AdtsHeader {
     }
 }
 
-/// Streaming ADTS (`.aac`) reader and AAC-LC decoder producing interleaved Float32.
+/// Streaming ADTS (`.aac`) reader and AAC decoder producing interleaved Float32.
+///
+/// ADTS signals the AAC-LC core; whether the stream carries SBR (HE-AAC) and
+/// PS (HE-AAC v2) data is found in its first frame, which `new` decodes.
 ///
 /// ADTS carries no gapless information, so the encoder's priming samples are
 /// part of the output, as with other decoders.
@@ -113,7 +118,8 @@ pub struct AacDecoder<R> {
 }
 
 impl<R: Read> AacDecoder<R> {
-    /// Reads any leading ID3v2 tags and finds the first ADTS frame.
+    /// Reads any leading ID3v2 tags, finds the first ADTS frame and decodes
+    /// it.
     pub fn new(input: R) -> Result<Self, AudioError> {
         let mut reader = Reader {
             input,

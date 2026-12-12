@@ -3425,6 +3425,45 @@ fn dsdiff_dst_real_audio_matches_ffmpeg_pcm_oracle() {
 }
 
 #[test]
+fn inspect_reports_he_aac_and_multichannel_aac() {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/aac");
+    let cases = [
+        ("he-44k-stereo.aac", "he-aac", 44_100, 2, 3, 28_672),
+        ("hev2-44k-stereo.aac", "he-aac-v2", 44_100, 2, 3, 30_720),
+        (
+            "hev2-44k-stereo-explicit.m4a",
+            "mp4-he-aac-v2",
+            44_100,
+            2,
+            3,
+            30_720,
+        ),
+        ("lc-48k-5.1.aac", "aac", 48_000, 6, 0x60F, 17_408),
+    ];
+    for (name, format, rate, channels, mask, frames) in cases {
+        let output = Command::new(cli_path())
+            .args(["inspect", "--json"])
+            .arg(fixtures.join(name))
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let inspected = String::from_utf8(output.stdout).unwrap();
+        for wanted in [
+            format!(r#""format":"{format}""#),
+            format!(r#""sample_rate":{rate}"#),
+            format!(r#""channels":{channels},"speaker_mask":{mask}"#),
+            format!(r#""frames":{frames}"#),
+        ] {
+            assert!(inspected.contains(&wanted), "{name}: {inspected}");
+        }
+    }
+}
+
+#[test]
 fn inspect_and_convert_mp3_and_adts_aac() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let cases = [
