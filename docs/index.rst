@@ -57,6 +57,7 @@ vectors pass bit-exactly at DSD64/128/256.
    dsf
    dsdiff
    ogg
+   mp3-aac
    cue
    iso9660
    zip

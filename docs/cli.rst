@@ -41,6 +41,8 @@ For scripts and agents, request JSON:
    cargo run -p zemer -- inspect --json input.wv
    cargo run -p zemer -- inspect --json input.dsf
    cargo run -p zemer -- inspect --json input.dff
+   cargo run -p zemer -- inspect --json input.mp3
+   cargo run -p zemer -- inspect --json input.aac
 
 The JSON report contains the detected format, a WAVE container (``riff`` or
 ``rf64``) or ``null`` for FLAC, sample rate, channel count, optional speaker
