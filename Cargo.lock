@@ -43,6 +43,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zemer-aac"
+version = "0.7.0"
+dependencies = [
+ "zemer-core",
+ "zemer-id3",
+ "zemer-symphonia-core",
+]
+
+[[package]]
 name = "zemer-aiff"
 version = "0.7.0"
 dependencies = [
@@ -211,6 +220,7 @@ version = "0.7.0"
 name = "zemer-tests"
 version = "0.7.0"
 dependencies = [
+ "zemer-aac",
  "zemer-aiff",
  "zemer-au",
  "zemer-caf",

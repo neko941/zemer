@@ -28,6 +28,10 @@ impl Channels {
     pub const REAR_CENTRE: Self = Self(0x100);
     pub const SIDE_LEFT: Self = Self(0x200);
     pub const SIDE_RIGHT: Self = Self(0x400);
+    /// Not part of the WAVE mask; only used by AAC layouts with more than two channels.
+    pub const FRONT_LEFT_WIDE: Self = Self(0x4000_0000);
+    /// Not part of the WAVE mask; only used by AAC layouts with more than two channels.
+    pub const FRONT_RIGHT_WIDE: Self = Self(0x8000_0000);
 
     /// The raw WAVE channel mask.
     pub fn bits(self) -> u32 {

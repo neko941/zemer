@@ -44,10 +44,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 MPEG audio (MP3) and AAC decoding
 
-The crates in crates/symphonia-core (package zemer-symphonia-core) and
-crates/mp3 (zemer-mp3) are ported from Symphonia 0.5.5 (symphonia-core and
-symphonia-bundle-mp3), Copyright (c)
-2019-2022 The Project Symphonia Developers, https://github.com/pdeljanov/Symphonia.
+The crates in crates/symphonia-core (package zemer-symphonia-core),
+crates/mp3 (zemer-mp3) and crates/aac (zemer-aac) are ported from Symphonia
+0.5.5 (symphonia-core, symphonia-bundle-mp3 and symphonia-codec-aac),
+Copyright (c) 2019-2022 The Project Symphonia Developers,
+https://github.com/pdeljanov/Symphonia. Symphonia's AAC decoder includes code
+originally written for the NihAV project by Kostya Shishkov and relicensed
+with the author's permission, as its file headers say.
 These files are not clean-room code. They are distributed under the Mozilla
 Public License, v. 2.0 (see LICENSES/MPL-2.0.txt and each crate's LICENSE file),
 not under Zemer's MIT or Apache-2.0 licence. Each ported file keeps its MPL-2.0

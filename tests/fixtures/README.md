@@ -909,3 +909,14 @@ a Xing tag, and FFmpeg's `mp2` encoder at 48 kHz stereo 192 kbit/s (layer 2).
 Each `.f32` file is FFmpeg 6.1.1's own decode of the clip as little-endian
 interleaved Float32, used as the reference by `tests/mp3_interop.rs`. FFmpeg
 applies the LAME tag's encoder delay and padding, as Zemer does.
+
+## AAC (ADTS)
+
+`tests/fixtures/aac/` holds three 0.4-second clips of a deterministic synthetic
+signal (tones and a sweep from FFmpeg's `aevalsrc`), encoded as AAC-LC in ADTS
+by FFmpeg 6.1.1's native `aac` encoder: 44.1 kHz stereo 128 kbit/s with an
+ID3v2 title and artist (`-write_id3v2 1`), 22.05 kHz mono 48 kbit/s, and
+48 kHz stereo 160 kbit/s. Each `.f32` file is FFmpeg 6.1.1's own decode of the
+clip as little-endian interleaved Float32, used as the reference by
+`tests/aac_interop.rs`. ADTS has no gapless information, so both FFmpeg and
+Zemer output the encoder's 1024 priming samples and every whole frame.

@@ -29,6 +29,7 @@ members = [
     "crates/zip",
     "crates/symphonia-core",
     "crates/mp3",
+    "crates/aac",
     "crates/zemer",
 ]
 resolver = "2"
@@ -67,6 +68,7 @@ ima-adpcm.workspace = true
 iso9660.workspace = true
 zip.workspace = true
 mp3.workspace = true
+aac.workspace = true
 resample.workspace = true
 
 [workspace.package]
