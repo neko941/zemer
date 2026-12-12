@@ -1,3 +1,10 @@
+//! Ogg page and packet reading and writing.
+//!
+//! [`OggPacketReader`] validates page checksums, sequence numbers, serials and
+//! packet continuation, and returns [`OggPacket`] values with their granule
+//! positions. [`OggPacketWriter`] writes bounded pages. Codec mappings such as
+//! FLAC, Vorbis and Opus live in their own crates.
+
 use std::{
     collections::{HashSet, VecDeque},
     io::{self, Read},

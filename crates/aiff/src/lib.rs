@@ -1,3 +1,11 @@
+//! AIFF and AIFF-C (AIFC) reading, writing and metadata editing.
+//!
+//! [`AiffDecoder`] streams AIFF integer PCM and AIFC big- and little-endian
+//! (`sowt`) PCM, IEEE float, G.711, Apple IMA4, DWVW and G.726 audio.
+//! [`AiffEncoder`] writes the same profiles, chosen with [`AiffKind`].
+//! Text chunks, typed comments, markers and instrument data are exposed, and
+//! [`rewrite_metadata`] edits them without touching the sound data.
+
 mod audio_recording;
 mod comment;
 mod decode;

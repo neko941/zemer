@@ -43,6 +43,23 @@ pub(super) struct AudioInput {
     pub(super) au_annotation: Option<Vec<u8>>,
 }
 
+impl AudioInput {
+    /// An input with no format-specific metadata to carry into conversion.
+    fn new(decoder: impl AudioDecoder + 'static, format: &'static str) -> Self {
+        Self {
+            decoder: Box::new(decoder),
+            format,
+            container: None,
+            aiff_comments: None,
+            aiff_markers: None,
+            aiff_instrument: None,
+            aiff_audio_recording: None,
+            aiff_id3_tag: None,
+            au_annotation: None,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct RawPcmOptions {
     pub(super) format: RawPcmFormat,
@@ -1166,48 +1183,21 @@ pub(super) fn open_decoder(
     if let Some(raw) = raw {
         let decoder = RawPcmDecoder::new(file, raw.sample_rate, raw.channels, raw.format)
             .map_err(|error| cli_audio_error(error, path))?;
-        return Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "raw-pcm",
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        });
+        return Ok(AudioInput::new(decoder, "raw-pcm"));
     }
-    let is_flac =
-        has_signature(&mut file, b"fLaC").map_err(|error| cli_audio_error(error.into(), path))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| cli_audio_error(error.into(), path))?;
-    let is_ogg =
-        has_signature(&mut file, b"OggS").map_err(|error| cli_audio_error(error.into(), path))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| cli_audio_error(error.into(), path))?;
-    let is_wavpack =
-        has_signature(&mut file, b"wvpk").map_err(|error| cli_audio_error(error.into(), path))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| cli_audio_error(error.into(), path))?;
-    let is_au =
-        has_signature(&mut file, b".snd").map_err(|error| cli_audio_error(error.into(), path))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| cli_audio_error(error.into(), path))?;
-    let is_caf =
-        has_signature(&mut file, b"caff").map_err(|error| cli_audio_error(error.into(), path))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| cli_audio_error(error.into(), path))?;
-    let is_form =
-        has_signature(&mut file, b"FORM").map_err(|error| cli_audio_error(error.into(), path))?;
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| cli_audio_error(error.into(), path))?;
     let mut head = [0_u8; 8];
     let head_len =
         read_up_to(&mut file, &mut head).map_err(|error| cli_audio_error(error.into(), path))?;
     file.seek(SeekFrom::Start(0))
         .map_err(|error| cli_audio_error(error.into(), path))?;
-    if mp4::sniff(&head[..head_len]) {
+    let head = &head[..head_len];
+    let is_flac = head.starts_with(b"fLaC");
+    let is_ogg = head.starts_with(b"OggS");
+    let is_wavpack = head.starts_with(b"wvpk");
+    let is_au = head.starts_with(b".snd");
+    let is_caf = head.starts_with(b"caff");
+    let is_form = head.starts_with(b"FORM");
+    if mp4::sniff(head) {
         let decoder = Mp4AacDecoder::new(io::BufReader::new(file))
             .map_err(|error| cli_audio_error(error, path))?;
         let format = match (decoder.sbr(), decoder.parametric_stereo()) {
@@ -1215,17 +1205,7 @@ pub(super) fn open_decoder(
             (true, false) => "mp4-he-aac",
             (false, false) => "mp4-aac",
         };
-        return Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format,
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        });
+        return Ok(AudioInput::new(decoder, format));
     }
     let mpeg = if is_flac || is_ogg || is_wavpack || is_au || is_caf || is_form {
         None
@@ -1238,44 +1218,17 @@ pub(super) fn open_decoder(
     };
     if is_caf {
         let decoder = CafDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
-        Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "caf",
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        })
+        Ok(AudioInput::new(decoder, "caf"))
     } else if is_au {
         let decoder = AuDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
         let annotation = decoder.annotation().to_vec();
         Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "au",
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
             au_annotation: Some(annotation),
+            ..AudioInput::new(decoder, "au")
         })
     } else if is_flac {
         let decoder = FlacDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
-        Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "flac",
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        })
+        Ok(AudioInput::new(decoder, "flac"))
     } else if is_ogg {
         let (is_vorbis, is_opus) = {
             let mut packets = OggPacketReader::new(&mut file);
@@ -1294,59 +1247,19 @@ pub(super) fn open_decoder(
             .map_err(|error| cli_audio_error(error.into(), path))?;
         if is_vorbis {
             let decoder = VorbisDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
-            Ok(AudioInput {
-                decoder: Box::new(decoder),
-                format: "ogg-vorbis",
-                container: None,
-                aiff_comments: None,
-                aiff_markers: None,
-                aiff_instrument: None,
-                aiff_audio_recording: None,
-                aiff_id3_tag: None,
-                au_annotation: None,
-            })
+            Ok(AudioInput::new(decoder, "ogg-vorbis"))
         } else if is_opus {
             let decoder = OpusDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
-            Ok(AudioInput {
-                decoder: Box::new(decoder),
-                format: "ogg-opus",
-                container: None,
-                aiff_comments: None,
-                aiff_markers: None,
-                aiff_instrument: None,
-                aiff_audio_recording: None,
-                aiff_id3_tag: None,
-                au_annotation: None,
-            })
+            Ok(AudioInput::new(decoder, "ogg-opus"))
         } else {
             let decoder =
                 OggFlacDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
-            Ok(AudioInput {
-                decoder: Box::new(decoder),
-                format: "ogg-flac",
-                container: None,
-                aiff_comments: None,
-                aiff_markers: None,
-                aiff_instrument: None,
-                aiff_audio_recording: None,
-                aiff_id3_tag: None,
-                au_annotation: None,
-            })
+            Ok(AudioInput::new(decoder, "ogg-flac"))
         }
     } else if is_wavpack {
         let decoder =
             WavPackDecoder::new_seekable(file).map_err(|error| cli_audio_error(error, path))?;
-        Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "wavpack",
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        })
+        Ok(AudioInput::new(decoder, "wavpack"))
     } else if is_form {
         let decoder = AiffDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
         let format = if decoder.is_aifc() { "aifc" } else { "aiff" };
@@ -1368,30 +1281,17 @@ pub(super) fn open_decoder(
             })?;
         markers.extend_from_slice(decoder.markers());
         Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format,
-            container: None,
             aiff_comments: (!comments.is_empty()).then_some(comments),
             aiff_markers: (!markers.is_empty()).then_some(markers),
             aiff_instrument: instrument,
             aiff_audio_recording: audio_recording,
             aiff_id3_tag: id3_tag,
-            au_annotation: None,
+            ..AudioInput::new(decoder, format)
         })
     } else if mpeg == Some(MpegAudioKind::Mp3) {
         let decoder = Mp3Decoder::new(io::BufReader::new(file))
             .map_err(|error| cli_audio_error(error, path))?;
-        Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "mp3",
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        })
+        Ok(AudioInput::new(decoder, "mp3"))
     } else if mpeg == Some(MpegAudioKind::Adts) {
         let decoder = AacDecoder::new(io::BufReader::new(file))
             .map_err(|error| cli_audio_error(error, path))?;
@@ -1400,30 +1300,13 @@ pub(super) fn open_decoder(
             (true, false) => "he-aac",
             (false, false) => "aac",
         };
-        Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format,
-            container: None,
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
-        })
+        Ok(AudioInput::new(decoder, format))
     } else {
         let decoder = WavDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
         let container = decoder.container();
         Ok(AudioInput {
-            decoder: Box::new(decoder),
-            format: "wav",
             container: Some(container),
-            aiff_comments: None,
-            aiff_markers: None,
-            aiff_instrument: None,
-            aiff_audio_recording: None,
-            aiff_id3_tag: None,
-            au_annotation: None,
+            ..AudioInput::new(decoder, "wav")
         })
     }
 }

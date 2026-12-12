@@ -1,3 +1,10 @@
+//! Bounded ID3v2 text and picture parsing, writing and rewriting.
+//!
+//! [`parse_id3_tag`] maps ID3v2.2, v2.3 and v2.4 text frames and APIC/PIC
+//! pictures to shared [`Metadata`].
+//! [`encode_metadata`] writes an ID3v2.4 tag, and [`rewrite_metadata_tag`]
+//! changes an existing tag while keeping frames it does not map.
+
 use std::io::{Read, Seek, SeekFrom};
 
 use zemer_core::{AudioError, Metadata, Picture};

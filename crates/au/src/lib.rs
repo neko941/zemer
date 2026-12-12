@@ -1,3 +1,9 @@
+//! Sun/NeXT AU reading, writing and metadata editing.
+//!
+//! [`AuDecoder`] streams big-endian signed PCM, IEEE float, G.711 A-law and
+//! μ-law, and mono 8 kHz G.721 and G.723 ADPCM. [`AuEncoder`] writes them.
+//! [`rewrite_metadata`] edits the annotation text while keeping the audio.
+
 mod decode;
 mod encode;
 mod rewrite;

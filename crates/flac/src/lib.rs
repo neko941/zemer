@@ -1,3 +1,11 @@
+//! Native FLAC and Ogg-FLAC decoding, encoding and metadata editing.
+//!
+//! [`FlacDecoder`] and [`OggFlacDecoder`] stream integer PCM with frame CRC and
+//! STREAMINFO MD5 checks and support seeking. [`FlacEncoder`] and
+//! [`OggFlacEncoder`] write verbatim or fixed-predictor frames.
+//! [`rewrite_metadata`] and [`rewrite_ogg_metadata`] change Vorbis comments and
+//! pictures while keeping the encoded audio.
+
 mod bitstream;
 mod decode;
 mod encode;

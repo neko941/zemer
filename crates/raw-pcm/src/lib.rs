@@ -1,3 +1,9 @@
+//! Headerless PCM reading and writing.
+//!
+//! The caller chooses the [`RawPcmFormat`] (sample type and byte order), the
+//! sample rate and the channel count. [`RawPcmDecoder`] streams the samples
+//! and rejects a partial final frame. [`RawPcmEncoder`] writes them.
+
 use std::io::{Read, Write};
 
 use zemer_core::{

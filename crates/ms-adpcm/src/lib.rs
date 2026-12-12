@@ -1,3 +1,9 @@
+//! Microsoft ADPCM block decoding and encoding.
+//!
+//! [`decode_block`] and [`encode_block`] convert one WAVE block of mono or
+//! stereo Microsoft ADPCM, using the stream's [`Coefficients`].
+//! [`samples_per_block`] and [`frames_in_block`] check block geometry.
+
 use zemer_core::AudioError;
 
 const ADAPTATION: [i32; 16] = [

@@ -1,3 +1,9 @@
+//! ITU-T G.726 ADPCM at 16, 24, 32 and 40 kbit/s.
+//!
+//! [`G726Decoder`] and [`G726Encoder`] convert between signed 16-bit PCM and
+//! packed codewords, with most- or least-significant-bit-first packing
+//! ([`G726Packing`]). The AU crate uses them for G.721 and G.723.
+
 mod bitstream;
 mod rate;
 mod state;

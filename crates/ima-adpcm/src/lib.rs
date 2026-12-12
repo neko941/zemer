@@ -1,3 +1,9 @@
+//! IMA/DVI ADPCM prediction and Apple IMA4 packets.
+//!
+//! [`ImaAdpcmState`] holds the predictor and step index for one channel.
+//! [`decode_ima4_packet`] and [`encode_ima4_packet`] handle Apple's 34-byte
+//! IMA4 packets. The WAVE, AIFF-C and CAF crates build on these.
+
 const STEP_TABLE: [i32; 89] = [
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
     73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449,

@@ -1,3 +1,8 @@
+//! ITU-T G.711 A-law and μ-law sample conversion.
+//!
+//! Converts between signed 16-bit PCM and 8-bit companded codes for the WAVE,
+//! AIFF-C, AU and CAF crates.
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum G711Encoding {
     ALaw,

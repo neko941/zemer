@@ -1,3 +1,11 @@
+//! RIFF/WAVE and RF64 reading, writing and metadata editing.
+//!
+//! [`WavDecoder`] streams PCM, IEEE float, G.711, IMA ADPCM and Microsoft
+//! ADPCM, including `LIST/wavl` segments. [`WavWriter`] writes classic RIFF or
+//! RF64 ([`WavContainer`]). RIFF INFO, Broadcast Wave `bext`, `cue ` and `smpl`
+//! chunks are read and written, and [`rewrite_metadata`] edits tags while
+//! keeping the audio.
+
 mod bext;
 mod cset;
 mod cue;

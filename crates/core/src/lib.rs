@@ -1,3 +1,12 @@
+//! Format-independent interfaces shared by every Zemer crate.
+//!
+//! [`AudioDecoder`] and [`AudioEncoder`] move interleaved PCM in bounded
+//! blocks of [`PcmBuffer`], described by an [`AudioSpec`]. [`DsdDecoder`] and
+//! [`DsdEncoder`] do the same for native DSD. [`transcode`] and
+//! [`transcode_dsd`] connect a decoder to an encoder, and [`AudioError`] is the
+//! error type every format returns. The [`transform`] module holds the MDCT
+//! used by the lossy codecs.
+
 use std::{error::Error, fmt, io};
 
 pub mod transform;

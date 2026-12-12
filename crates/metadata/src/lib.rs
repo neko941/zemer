@@ -1,3 +1,9 @@
+//! Format-independent audio tags and embedded pictures.
+//!
+//! [`Metadata`] holds text fields under upper-case keys and a list of
+//! [`Picture`] values. Format crates map their own tags to and from it. The
+//! [`apev2`] module reads and writes APEv2 tags.
+
 use std::collections::BTreeMap;
 
 pub mod apev2;

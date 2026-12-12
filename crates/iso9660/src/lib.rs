@@ -1,3 +1,10 @@
+//! ISO 9660 image inspection, safe extraction and creation.
+//!
+//! [`IsoImage`] reads the primary or Joliet directory tree of a single-volume
+//! image and lists its [`IsoEntry`] records. Extraction rejects path
+//! traversal, unsafe names and case-colliding paths. [`IsoBuilder`] creates an
+//! image from files, with Level 1 primary names and a Joliet tree.
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
