@@ -1095,9 +1095,9 @@ mod tests {
     }
 
     fn contents(image: &mut IsoImage<Cursor<Vec<u8>>>) -> Vec<(String, bool, Vec<u8>)> {
-        let mut result = image
-            .entries()
-            .to_vec()
+        // Copied first: reading each file needs `image` mutably.
+        let entries = image.entries().to_vec();
+        let mut result = entries
             .into_iter()
             .map(|entry| {
                 let mut bytes = Vec::new();
