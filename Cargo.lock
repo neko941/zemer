@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "zemer"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-aac",
  "zemer-aiff",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-aac"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-id3",
@@ -58,7 +58,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-aiff"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-dwvw",
@@ -70,7 +70,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-au"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-g711",
@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-caf"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-g711",
@@ -88,7 +88,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-core"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-dsd",
  "zemer-metadata",
@@ -97,18 +97,18 @@ dependencies = [
 
 [[package]]
 name = "zemer-cue"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "encoding_rs",
 ]
 
 [[package]]
 name = "zemer-dsd"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-dsdiff"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-dst",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-dsf"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-id3",
@@ -124,18 +124,18 @@ dependencies = [
 
 [[package]]
 name = "zemer-dst"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
 ]
 
 [[package]]
 name = "zemer-dwvw"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-flac"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-ogg",
@@ -143,37 +143,37 @@ dependencies = [
 
 [[package]]
 name = "zemer-g711"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-g726"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-g711",
 ]
 
 [[package]]
 name = "zemer-id3"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
 ]
 
 [[package]]
 name = "zemer-ima-adpcm"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-iso9660"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-metadata"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-mp3"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-id3",
@@ -182,25 +182,25 @@ dependencies = [
 
 [[package]]
 name = "zemer-mp4"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
 ]
 
 [[package]]
 name = "zemer-ms-adpcm"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
 ]
 
 [[package]]
 name = "zemer-ogg"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-opus"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-ogg",
@@ -208,33 +208,33 @@ dependencies = [
 
 [[package]]
 name = "zemer-pcm"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-raw-pcm"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
 ]
 
 [[package]]
 name = "zemer-resample"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-pcm",
 ]
 
 [[package]]
 name = "zemer-sbr"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-symphonia-core"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "zemer-tests"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-aac",
  "zemer-aiff",
@@ -264,7 +264,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-vorbis"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-ogg",
@@ -272,7 +272,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-wav"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "encoding_rs",
  "zemer-core",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "zemer-wavpack"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "zemer-core",
  "zemer-metadata",
@@ -292,4 +292,4 @@ dependencies = [
 
 [[package]]
 name = "zemer-zip"
-version = "0.7.0"
+version = "1.0.0"

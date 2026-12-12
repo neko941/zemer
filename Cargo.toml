@@ -79,39 +79,39 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/neko941/zemer"
 rust-version = "1.85"
-version = "0.7.0"
+version = "1.0.0"
 
 [workspace.dependencies]
-zemer-core = { path = "crates/core", version = "0.7.0" }
-zemer-dsd = { path = "crates/dsd", version = "0.7.0" }
-zemer-metadata = { path = "crates/metadata", version = "0.7.0" }
-id3 = { package = "zemer-id3", path = "crates/id3", version = "0.7.0" }
-zemer-pcm = { path = "crates/pcm", version = "0.7.0" }
-wav = { package = "zemer-wav", path = "crates/wav", version = "0.7.0" }
-cue = { package = "zemer-cue", path = "crates/cue", version = "0.7.0" }
-dsf = { package = "zemer-dsf", path = "crates/dsf", version = "0.7.0" }
-dst = { package = "zemer-dst", path = "crates/dst", version = "0.7.0" }
-dsdiff = { package = "zemer-dsdiff", path = "crates/dsdiff", version = "0.7.0" }
-flac = { package = "zemer-flac", path = "crates/flac", version = "0.7.0" }
-ogg = { package = "zemer-ogg", path = "crates/ogg", version = "0.7.0" }
-wavpack = { package = "zemer-wavpack", path = "crates/wavpack", version = "0.7.0" }
-aiff = { package = "zemer-aiff", path = "crates/aiff", version = "0.7.0" }
-au = { package = "zemer-au", path = "crates/au", version = "0.7.0" }
-caf = { package = "zemer-caf", path = "crates/caf", version = "0.7.0" }
-raw-pcm = { package = "zemer-raw-pcm", path = "crates/raw-pcm", version = "0.7.0" }
-g711 = { package = "zemer-g711", path = "crates/g711", version = "0.7.0" }
-g726 = { package = "zemer-g726", path = "crates/g726", version = "0.7.0" }
-dwvw = { package = "zemer-dwvw", path = "crates/dwvw", version = "0.7.0" }
-ima-adpcm = { package = "zemer-ima-adpcm", path = "crates/ima-adpcm", version = "0.7.0" }
-ms-adpcm = { package = "zemer-ms-adpcm", path = "crates/ms-adpcm", version = "0.7.0" }
-resample = { package = "zemer-resample", path = "crates/resample", version = "0.7.0" }
-iso9660 = { package = "zemer-iso9660", path = "crates/iso9660", version = "0.7.0" }
-vorbis = { package = "zemer-vorbis", path = "crates/vorbis", version = "0.7.0" }
-opus = { package = "zemer-opus", path = "crates/opus", version = "0.7.0" }
-zip = { package = "zemer-zip", path = "crates/zip", version = "0.7.0" }
-symphonia-core = { package = "zemer-symphonia-core", path = "crates/symphonia-core", version = "0.7.0" }
-mp3 = { package = "zemer-mp3", path = "crates/mp3", version = "0.7.0" }
-aac = { package = "zemer-aac", path = "crates/aac", version = "0.7.0" }
-sbr = { package = "zemer-sbr", path = "crates/sbr", version = "0.7.0" }
-mp4 = { package = "zemer-mp4", path = "crates/mp4", version = "0.7.0" }
+zemer-core = { path = "crates/core", version = "1.0.0" }
+zemer-dsd = { path = "crates/dsd", version = "1.0.0" }
+zemer-metadata = { path = "crates/metadata", version = "1.0.0" }
+id3 = { package = "zemer-id3", path = "crates/id3", version = "1.0.0" }
+zemer-pcm = { path = "crates/pcm", version = "1.0.0" }
+wav = { package = "zemer-wav", path = "crates/wav", version = "1.0.0" }
+cue = { package = "zemer-cue", path = "crates/cue", version = "1.0.0" }
+dsf = { package = "zemer-dsf", path = "crates/dsf", version = "1.0.0" }
+dst = { package = "zemer-dst", path = "crates/dst", version = "1.0.0" }
+dsdiff = { package = "zemer-dsdiff", path = "crates/dsdiff", version = "1.0.0" }
+flac = { package = "zemer-flac", path = "crates/flac", version = "1.0.0" }
+ogg = { package = "zemer-ogg", path = "crates/ogg", version = "1.0.0" }
+wavpack = { package = "zemer-wavpack", path = "crates/wavpack", version = "1.0.0" }
+aiff = { package = "zemer-aiff", path = "crates/aiff", version = "1.0.0" }
+au = { package = "zemer-au", path = "crates/au", version = "1.0.0" }
+caf = { package = "zemer-caf", path = "crates/caf", version = "1.0.0" }
+raw-pcm = { package = "zemer-raw-pcm", path = "crates/raw-pcm", version = "1.0.0" }
+g711 = { package = "zemer-g711", path = "crates/g711", version = "1.0.0" }
+g726 = { package = "zemer-g726", path = "crates/g726", version = "1.0.0" }
+dwvw = { package = "zemer-dwvw", path = "crates/dwvw", version = "1.0.0" }
+ima-adpcm = { package = "zemer-ima-adpcm", path = "crates/ima-adpcm", version = "1.0.0" }
+ms-adpcm = { package = "zemer-ms-adpcm", path = "crates/ms-adpcm", version = "1.0.0" }
+resample = { package = "zemer-resample", path = "crates/resample", version = "1.0.0" }
+iso9660 = { package = "zemer-iso9660", path = "crates/iso9660", version = "1.0.0" }
+vorbis = { package = "zemer-vorbis", path = "crates/vorbis", version = "1.0.0" }
+opus = { package = "zemer-opus", path = "crates/opus", version = "1.0.0" }
+zip = { package = "zemer-zip", path = "crates/zip", version = "1.0.0" }
+symphonia-core = { package = "zemer-symphonia-core", path = "crates/symphonia-core", version = "1.0.0" }
+mp3 = { package = "zemer-mp3", path = "crates/mp3", version = "1.0.0" }
+aac = { package = "zemer-aac", path = "crates/aac", version = "1.0.0" }
+sbr = { package = "zemer-sbr", path = "crates/sbr", version = "1.0.0" }
+mp4 = { package = "zemer-mp4", path = "crates/mp4", version = "1.0.0" }
 encoding_rs = "=0.8.35"
