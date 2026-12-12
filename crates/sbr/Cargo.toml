@@ -5,6 +5,7 @@ version.workspace = true
 edition = "2024"
 license = "MIT"
 rust-version.workspace = true
+repository.workspace = true
 
 [lib]
 name = "sbr"

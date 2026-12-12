@@ -23,8 +23,15 @@ from GitHub:
 
    cargo install --git https://github.com/neko941/zemer.git --branch main --locked zemer
 
-To use the library crates in an application, start from a source checkout. The
-following example uses ``zemer-core`` and ``wav``:
+To use the library crates in an application, depend on them from Git:
+
+.. code-block:: toml
+
+   [dependencies]
+   zemer-core = { git = "https://github.com/neko941/zemer" }
+   wav = { package = "zemer-wav", git = "https://github.com/neko941/zemer" }
+
+The following example uses ``zemer-core`` and ``wav``:
 
 .. code-block:: rust
 

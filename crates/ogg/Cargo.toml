@@ -1,10 +1,11 @@
 [package]
 name = "zemer-ogg"
-description = "Ogg page and packet reader for Zemer"
+description = "Ogg page and packet reader and writer for Zemer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 
 [lib]
 name = "ogg"

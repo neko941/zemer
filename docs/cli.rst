@@ -14,7 +14,9 @@ installed):
 This installs ``zemer`` in Cargo's binary directory, usually ``~/.cargo/bin``.
 Alternatively, run it from a source checkout with ``cargo run -p zemer --``.
 
-Inspect a WAVE, AIFF/AIFC, AU, CAF, native FLAC, Ogg-FLAC, DSF, DSDIFF, WavPack, or explicitly described raw PCM file:
+Inspect a WAVE, AIFF/AIFC, AU, CAF, native FLAC, Ogg-FLAC, Ogg Vorbis, Ogg Opus,
+MP3, AAC (ADTS or MP4/M4A), DSF, DSDIFF, WavPack, or explicitly described raw
+PCM file:
 
 .. code-block:: console
 
@@ -27,6 +29,8 @@ Inspect a WAVE, AIFF/AIFC, AU, CAF, native FLAC, Ogg-FLAC, DSF, DSDIFF, WavPack,
    cargo run -p zemer -- inspect input.wv
    cargo run -p zemer -- inspect input.dsf
    cargo run -p zemer -- inspect input.dff
+   cargo run -p zemer -- inspect input.opus
+   cargo run -p zemer -- inspect input.m4a
    cargo run -p zemer -- inspect --input-format raw_s16le --sample-rate 44100 --channels 2 input.raw
 
 For scripts and agents, request JSON:
@@ -43,6 +47,7 @@ For scripts and agents, request JSON:
    cargo run -p zemer -- inspect --json input.dff
    cargo run -p zemer -- inspect --json input.mp3
    cargo run -p zemer -- inspect --json input.aac
+   cargo run -p zemer -- inspect --json input.m4a
 
 The JSON report contains the detected format, a WAVE container (``riff`` or
 ``rf64``) or ``null`` for FLAC, sample rate, channel count, optional speaker
@@ -54,7 +59,8 @@ For native DSD, JSON reports bit rate, octet-frame count, exact samples per
 channel, duration as a sample-count/bit-rate fraction, and supported metadata.
 Inspection streams the entire file to validate and count audio.
 
-Convert WAVE, AIFF/AIFC, AU, CAF, native FLAC, Ogg-FLAC, WavPack, DSF, or DSDIFF input to a supported target format:
+Convert any input that ``inspect`` reads to a supported target format. MP3,
+AAC, Opus and Vorbis are decoded to Float32 first:
 
 .. code-block:: console
 
@@ -76,6 +82,7 @@ Convert WAVE, AIFF/AIFC, AU, CAF, native FLAC, Ogg-FLAC, WavPack, DSF, or DSDIFF
    cargo run -p zemer -- convert --format aifc_dwvw --valid-bits 12 input.wav output-dwvw12.aifc
    cargo run -p zemer -- convert --format pcm_i16 input.flac output.wav
    cargo run -p zemer -- convert --format pcm_i16 input.wv output.wav
+   cargo run -p zemer -- convert --format flac input.m4a output.flac
    cargo run -p zemer -- convert --format wavpack input.wav output.wv
    cargo run -p zemer -- convert --format wavpack --input-format raw_s16le --sample-rate 44100 --channels 2 input.raw output.wv
    cargo run -p zemer -- convert --format raw_s24be input.wav output.raw
