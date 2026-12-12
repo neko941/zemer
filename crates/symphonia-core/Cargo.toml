@@ -1,0 +1,10 @@
+[package]
+name = "zemer-symphonia-core"
+description = "Bit readers, VLC codebooks and an IMDCT ported from Symphonia for Zemer's MP3 and AAC decoders"
+version.workspace = true
+edition = "2021"
+license = "MPL-2.0"
+rust-version.workspace = true
+
+[lib]
+name = "symphonia_core"

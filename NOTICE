@@ -41,3 +41,16 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+MPEG audio (MP3) and AAC decoding
+
+The crates in crates/symphonia-core (package zemer-symphonia-core) and
+crates/mp3 (zemer-mp3) are ported from Symphonia 0.5.5 (symphonia-core and
+symphonia-bundle-mp3), Copyright (c)
+2019-2022 The Project Symphonia Developers, https://github.com/pdeljanov/Symphonia.
+These files are not clean-room code. They are distributed under the Mozilla
+Public License, v. 2.0 (see LICENSES/MPL-2.0.txt and each crate's LICENSE file),
+not under Zemer's MIT or Apache-2.0 licence. Each ported file keeps its MPL-2.0
+header and says how it was modified for Zemer. The MPL applies file by file, so
+the rest of Zemer keeps its own licence; distributing a build that includes
+these crates requires making the source of these MPL-2.0 files available.

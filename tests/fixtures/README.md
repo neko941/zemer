@@ -897,3 +897,15 @@ The `zip/` archives hold only generated contents.
 | `zip/python-mixed.zip` | `ff12bf43ee7b028fac1e7f72e94332172922c234912b724ec8d120f64b89047a` |
 | `zip/python-unsafe-names.zip` | `5b2d0fa10015350f057f93e349586d7008d5fc2d3ec1213cf4f92686d88f9c4e` |
 | `zip/python-zip64-extra.zip` | `62f7b9607745415dca15e720a267f01502842ea2372ee38a08845fdd86efc168` |
+
+## MPEG audio (MP3 and MP2)
+
+`tests/fixtures/mp3/` holds five 0.4-second clips of a deterministic synthetic
+signal (two tones, a sweep and seeded noise from FFmpeg's `aevalsrc`), encoded
+by FFmpeg 6.1.1: libmp3lame at 44.1 kHz stereo 128 kbit/s with an ID3v2.4 title
+and artist (MPEG-1 layer 3 with a LAME tag), 22.05 kHz mono 48 kbit/s (MPEG-2),
+8 kHz mono 16 kbit/s (MPEG-2.5), libshine at 32 kHz stereo 128 kbit/s without
+a Xing tag, and FFmpeg's `mp2` encoder at 48 kHz stereo 192 kbit/s (layer 2).
+Each `.f32` file is FFmpeg 6.1.1's own decode of the clip as little-endian
+interleaved Float32, used as the reference by `tests/mp3_interop.rs`. FFmpeg
+applies the LAME tag's encoder delay and padding, as Zemer does.
