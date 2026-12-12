@@ -270,7 +270,8 @@ impl<R: Read> Mp3Decoder<R> {
             header.sample_rate,
             channels,
             SampleFormat::Float32,
-            Some(header.channel_mode.channels().bits()),
+            // Front centre for mono, front left and right for stereo, as in WAVE.
+            Some(if channels == 1 { 0x4 } else { 0x3 }),
         )?;
         self.info.version = match header.version {
             MpegVersion::Mpeg1 => "1",

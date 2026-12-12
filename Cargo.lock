@@ -21,6 +21,7 @@ dependencies = [
 name = "zemer"
 version = "0.7.0"
 dependencies = [
+ "zemer-aac",
  "zemer-aiff",
  "zemer-au",
  "zemer-caf",
@@ -32,6 +33,7 @@ dependencies = [
  "zemer-g711",
  "zemer-ima-adpcm",
  "zemer-iso9660",
+ "zemer-mp3",
  "zemer-ogg",
  "zemer-opus",
  "zemer-raw-pcm",

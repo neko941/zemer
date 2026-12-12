@@ -118,10 +118,12 @@ fn interleave(buffer: &AudioBuffer<f32>, channels: usize, out: &mut Vec<f32>) {
 }
 
 fn output_spec(sample_rate: u32, channels: usize) -> Result<AudioSpec, AudioError> {
-    Ok(AudioSpec::new(
+    // Front centre for mono, front left and right for stereo, as in WAVE.
+    Ok(AudioSpec::new_with_speaker_mask(
         sample_rate,
         channels as u16,
         SampleFormat::Float32,
+        Some(if channels == 1 { 0x4 } else { 0x3 }),
     )?)
 }
 

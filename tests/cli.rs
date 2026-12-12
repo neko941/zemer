@@ -3423,3 +3423,104 @@ fn dsdiff_dst_real_audio_matches_ffmpeg_pcm_oracle() {
         let _ = fs::remove_file(path);
     }
 }
+
+#[test]
+fn inspect_and_convert_mp3_and_adts_aac() {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let cases = [
+        ("mp3/lame-cbr-44k-stereo.mp3", "mp3", 2, 3, 17_640),
+        ("mp3/mpeg2-22k-mono.mp3", "mp3", 1, 4, 0),
+        ("mp3/layer2-48k-stereo.mp2", "mp3", 2, 3, 0),
+        ("aac/lc-44k-stereo.aac", "aac", 2, 3, 19_456),
+        ("aac/lc-22k-mono.aac", "aac", 1, 4, 0),
+    ];
+    for (name, format, channels, mask, frames) in cases {
+        let input_path = fixtures.join(name);
+        let output = Command::new(cli_path())
+            .args(["inspect", "--json"])
+            .arg(&input_path)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let inspected = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            inspected.contains(&format!(r#""format":"{format}""#)),
+            "{inspected}"
+        );
+        assert!(
+            inspected.contains(&format!(r#""channels":{channels},"speaker_mask":{mask}"#)),
+            "{inspected}"
+        );
+        if frames != 0 {
+            assert!(
+                inspected.contains(&format!(r#""frames":{frames}"#)),
+                "{inspected}"
+            );
+            assert!(
+                inspected.contains(r#""TITLE":["Zemer test tone"]"#),
+                "{inspected}"
+            );
+        }
+
+        let reference: Vec<f32> = fs::read(input_path.with_extension("f32"))
+            .unwrap()
+            .chunks_exact(4)
+            .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()))
+            .collect();
+        let output_path = temporary_path();
+        let converted = Command::new(cli_path())
+            .args(["convert", "--format", "float32"])
+            .arg(&input_path)
+            .arg(&output_path)
+            .output()
+            .unwrap();
+        assert!(
+            converted.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&converted.stderr)
+        );
+        let mut decoder = wav::WavDecoder::new(File::open(&output_path).unwrap()).unwrap();
+        assert_eq!(decoder.spec().channels(), channels);
+        let mut decoded = Vec::new();
+        while let Some(block) = decoder.read_frames(8192).unwrap() {
+            let Samples::F32(samples) = block.samples() else {
+                panic!("float32 output");
+            };
+            decoded.extend_from_slice(samples);
+        }
+        assert_eq!(decoded.len(), reference.len(), "{name}");
+        let worst = decoded
+            .iter()
+            .zip(&reference)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(worst < 1e-4, "{name}: largest difference {worst}");
+        let _ = fs::remove_file(&output_path);
+    }
+
+    // A stream that does not start with a frame is still found by its extension.
+    let mut bytes = b"junk before the first frame".to_vec();
+    bytes.extend_from_slice(&fs::read(fixtures.join("mp3/mpeg2-22k-mono.mp3")).unwrap());
+    let input_path = temporary_path().with_extension("mp3");
+    fs::write(&input_path, bytes).unwrap();
+    let output = Command::new(cli_path())
+        .args(["inspect", "--json"])
+        .arg(&input_path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .contains(r#""format":"mp3""#)
+    );
+    let _ = fs::remove_file(&input_path);
+}

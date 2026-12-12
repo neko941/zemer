@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use aac::AacDecoder;
 use aiff::{
     AiffAudioRecording, AiffComment, AiffDecoder, AiffEncoder, AiffInstrument, AiffMarker, G726Rate,
 };
@@ -13,6 +14,7 @@ use dsdiff::{DsdiffDecoder, DsdiffEncoder};
 use dsf::{DsfDecoder, DsfEncoder};
 use flac::{FlacDecoder, FlacEncoder, OggFlacDecoder, OggFlacEncoder};
 use g711::G711Encoding;
+use mp3::Mp3Decoder;
 use ogg::OggPacketReader;
 use opus::OpusDecoder;
 use raw_pcm::{RawPcmDecoder, RawPcmEncoder, RawPcmFormat};
@@ -1200,6 +1202,15 @@ pub(super) fn open_decoder(
         has_signature(&mut file, b"FORM").map_err(|error| cli_audio_error(error.into(), path))?;
     file.seek(SeekFrom::Start(0))
         .map_err(|error| cli_audio_error(error.into(), path))?;
+    let mpeg = if is_flac || is_ogg || is_wavpack || is_au || is_caf || is_form {
+        None
+    } else {
+        let found = sniff_mpeg_audio(&mut file, path)
+            .map_err(|error| cli_audio_error(error.into(), path))?;
+        file.seek(SeekFrom::Start(0))
+            .map_err(|error| cli_audio_error(error.into(), path))?;
+        found
+    };
     if is_caf {
         let decoder = CafDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
         Ok(AudioInput {
@@ -1342,6 +1353,34 @@ pub(super) fn open_decoder(
             aiff_id3_tag: id3_tag,
             au_annotation: None,
         })
+    } else if mpeg == Some(MpegAudioKind::Mp3) {
+        let decoder = Mp3Decoder::new(io::BufReader::new(file))
+            .map_err(|error| cli_audio_error(error, path))?;
+        Ok(AudioInput {
+            decoder: Box::new(decoder),
+            format: "mp3",
+            container: None,
+            aiff_comments: None,
+            aiff_markers: None,
+            aiff_instrument: None,
+            aiff_audio_recording: None,
+            aiff_id3_tag: None,
+            au_annotation: None,
+        })
+    } else if mpeg == Some(MpegAudioKind::Adts) {
+        let decoder = AacDecoder::new(io::BufReader::new(file))
+            .map_err(|error| cli_audio_error(error, path))?;
+        Ok(AudioInput {
+            decoder: Box::new(decoder),
+            format: "aac",
+            container: None,
+            aiff_comments: None,
+            aiff_markers: None,
+            aiff_instrument: None,
+            aiff_audio_recording: None,
+            aiff_id3_tag: None,
+            au_annotation: None,
+        })
     } else {
         let decoder = WavDecoder::new(file).map_err(|error| cli_audio_error(error, path))?;
         let container = decoder.container();
@@ -1357,6 +1396,69 @@ pub(super) fn open_decoder(
             au_annotation: None,
         })
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum MpegAudioKind {
+    Mp3,
+    Adts,
+}
+
+/// Recognises MPEG audio (MP1, MP2, MP3) and ADTS AAC by the first frame
+/// header after any ID3v2 tags, or by the file extension when the stream
+/// does not start with a frame.
+pub(super) fn sniff_mpeg_audio(
+    reader: &mut (impl Read + Seek),
+    path: &Path,
+) -> io::Result<Option<MpegAudioKind>> {
+    let mut offset = 0_u64;
+    let mut head = [0_u8; 10];
+    loop {
+        reader.seek(SeekFrom::Start(offset))?;
+        let read = read_up_to(reader, &mut head)?;
+        if offset == 0 && read >= 4 && matches!(&head[..4], b"RIFF" | b"RF64" | b"BW64") {
+            return Ok(None);
+        }
+        if read == 10 && &head[..3] == b"ID3" && head[6..10].iter().all(|byte| byte & 0x80 == 0) {
+            let body = head[6..10]
+                .iter()
+                .fold(0_u64, |size, &byte| (size << 7) | u64::from(byte));
+            let footer = if head[5] & 0x10 != 0 { 10 } else { 0 };
+            offset += 10 + body + footer;
+            continue;
+        }
+        if read >= 2 && head[0] == 0xff {
+            if head[1] & 0xf6 == 0xf0 {
+                return Ok(Some(MpegAudioKind::Adts));
+            }
+            if head[1] & 0xe0 == 0xe0 && head[1] & 0x06 != 0 {
+                return Ok(Some(MpegAudioKind::Mp3));
+            }
+        }
+        break;
+    }
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase);
+    Ok(match extension.as_deref() {
+        Some("mp3" | "mp2" | "mp1" | "mpga") => Some(MpegAudioKind::Mp3),
+        Some("aac" | "adts") => Some(MpegAudioKind::Adts),
+        _ => None,
+    })
+}
+
+fn read_up_to(reader: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match reader.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(read) => filled += read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(filled)
 }
 
 pub(super) fn has_signature(reader: &mut impl Read, expected: &[u8; 4]) -> io::Result<bool> {
