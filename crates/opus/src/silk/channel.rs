@@ -2,7 +2,7 @@
 //! information, excitation, LTP and LPC synthesis, packet-loss concealment
 //! and comfort noise.
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
-// IETF Trust and Skype Limited, BSD license); see NOTICE.
+// IETF Trust and Skype Limited, BSD license); see LICENSES/NOTICE.
 
 use std::cmp::Ordering;
 

@@ -2,7 +2,7 @@
 //! Multi-dimensional tables are stored flat in row-major order; the
 //! original C dimensions are noted above each table.
 // Copyright (c) 2006-2012 IETF Trust and Skype Limited. Distributed under the BSD license
-// that comes with the RFC 6716 reference code; see NOTICE.
+// that comes with the RFC 6716 reference code; see LICENSES/NOTICE.
 
 /// `silk_stereo_pred_quant_Q13[ STEREO_QUANT_TAB_SIZE ]`
 pub const STEREO_PRED_QUANT_Q13: [i16; 16] = [

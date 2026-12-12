@@ -12,7 +12,8 @@ what a new format needs before it is called supported.
   test oracles: compare output, never copy code.
 - Code taken from a permissively licensed project needs an explicit decision.
   It stays in its own crate under its own licence, keeps its file headers, and
-  gets an entry in [`NOTICE`](NOTICE). Today that covers Symphonia (MPL-2.0) in
+  gets an entry in [`LICENSES/NOTICE`](LICENSES/NOTICE), with its licence
+  text in [`LICENSES/`](LICENSES/). Today that covers Symphonia (MPL-2.0) in
   `crates/symphonia-core`, `crates/mp3` and `crates/aac`, aac-decoder (MIT) in
   `crates/sbr`, and the RFC 6716 reference code (BSD) in the Opus SILK decoder.
   New code in an MPL-2.0 crate is MPL-2.0 too, and code must not move from those
@@ -43,12 +44,13 @@ A format moves from planned to supported only when all of these land:
    in [`tests/fixtures/README.md`](tests/fixtures/README.md). Large or
    non-redistributable corpora stay outside the repository and are used by
    tests marked `#[ignore]`.
-4. Documentation: a row in [`FORMATS.md`](FORMATS.md) and the summary table in
-   [`README.md`](README.md), a page in [`docs/`](docs/), and an update to
-   [`ROADMAP.md`](ROADMAP.md).
+4. Documentation: a section in [`docs/formats.rst`](docs/formats.rst), with
+   its gaps added to that page's "Known gaps and open work" list, a row in the
+   summary table in [`README.md`](README.md), and a page in [`docs/`](docs/).
 
-Planned work belongs in `ROADMAP.md`. The README and `FORMATS.md` list only
-what is implemented and tested, together with its known limits.
+The README and `docs/formats.rst` list only what is implemented and tested,
+together with its known limits. Planned and missing work goes in the "Known gaps and
+open work" section of `docs/formats.rst`.
 
 ## Dependencies
 

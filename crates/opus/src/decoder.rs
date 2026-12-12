@@ -156,7 +156,7 @@ impl OpusPacketDecoder {
     /// Decodes one Opus frame, or conceals one when `data` is missing or
     /// shorter than two bytes (`opus_decode_frame` in RFC 6716). Returns the
     /// samples per channel written to `pcm`. Translated from the RFC 6716
-    /// reference decoder (BSD license); see NOTICE.
+    /// reference decoder (BSD license); see LICENSES/NOTICE.
     fn decode_frame(
         &mut self,
         data: Option<&[u8]>,

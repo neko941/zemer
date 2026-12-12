@@ -11,7 +11,7 @@
 // macros below, and `audio` is a small planar buffer written for Zemer.
 
 //! Support code ported from Symphonia (MPL-2.0) for Zemer's MP3 and AAC
-//! decoders. See the repository's NOTICE file.
+//! decoders. See the repository's LICENSES/NOTICE file.
 
 #![forbid(unsafe_code)]
 #![allow(clippy::all)]

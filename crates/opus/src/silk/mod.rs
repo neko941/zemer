@@ -2,7 +2,7 @@
 //! packets. The fixed-point arithmetic follows the RFC's normative
 //! reference decoder bit for bit, with the corrections from RFC 8251.
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
-// IETF Trust and Skype Limited, BSD license); see NOTICE.
+// IETF Trust and Skype Limited, BSD license); see LICENSES/NOTICE.
 
 // The filters index several buffers at offsets of one loop counter, as in
 // the reference code they mirror.

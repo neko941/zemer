@@ -1,7 +1,7 @@
 //! SILK's upsampler from the internal rate (8, 12 or 16 kHz) to 48 kHz
 //! (the reference decoder's `silk_resampler` with the IIR/FIR method).
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
-// IETF Trust and Skype Limited, BSD license); see NOTICE.
+// IETF Trust and Skype Limited, BSD license); see LICENSES/NOTICE.
 
 use super::fixed::{rshift_round, sat16, smlawb, smulwb, smulww};
 use super::tables::{RESAMPLER_FRAC_FIR_12, RESAMPLER_UP2_HQ_0, RESAMPLER_UP2_HQ_1};

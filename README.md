@@ -18,10 +18,14 @@ Linux.
 - **Careful with your files.** Metadata edits keep the encoded audio untouched,
   conversions never overwrite an existing file, and archive and disc
   extraction rejects unsafe paths.
-- **Clean-room.** Formats are written from published specifications and
+- **Pure Rust, mostly clean-room.** There are no C libraries or system codecs
+  underneath. Most formats are written from published specifications and
   checked with original tests and independent decoders. Proprietary binaries
-  are not used as sources, and GPL code is not copied or linked. The MP3 and
-  AAC decoders are the exception; see [License](#license).
+  are not used as sources, and GPL code is not copied or linked. A few parts
+  are ported from other open-source code; [Where the code comes
+  from](#where-the-code-comes-from) lists them.
+- **Headless.** Zemer has no playback, audio device or GUI code. The library
+  works on files and streams, and the CLI reads and writes files.
 
 ## Supported formats
 
@@ -47,9 +51,9 @@ Linux.
 | ZIP archives, stored and deflated, with ZIP64 | ✓ | ✓ | Supported |
 
 Partial means the listed profiles work and some others of the format do not.
-[FORMATS.md](FORMATS.md) gives the details for every format: profiles,
-metadata, how each one was checked, and what is not offered yet.
-[ROADMAP.md](ROADMAP.md) lists planned work.
+The [format support page](docs/formats.rst) in the docs gives the details for
+every format: profiles, metadata, how each one was checked, and what is not
+offered yet.
 
 ## Command-line tool
 
@@ -125,40 +129,44 @@ while let Some(block) = decoder.read_frames(4096)? {
 
 ### Workspace crates
 
-| Crate | Rust name | Purpose |
+Apart from the `zemer` command-line tool, each package name is `zemer-`
+followed by the crate name shown, such as `zemer-wav`; use that name in
+`Cargo.toml`.
+
+| Crate | Import as | Purpose |
 |---|---|---|
-| [`zemer-core`](crates/core/) | `zemer_core` | Decoder and encoder traits, audio specs, errors, MDCT transforms |
-| [`zemer-pcm`](crates/pcm/) | `zemer_pcm` | PCM sample formats, buffers and conversion |
-| [`zemer-dsd`](crates/dsd/) | `zemer_dsd` | Native DSD buffers and stream specification |
-| [`zemer-metadata`](crates/metadata/) | `zemer_metadata` | Format-independent tags and embedded pictures |
-| [`zemer-resample`](crates/resample/) | `zemer_resample` | Streaming windowed-sinc sample-rate conversion |
-| [`zemer-wav`](crates/wav/) | `wav` | RIFF/WAVE and RF64 |
-| [`zemer-aiff`](crates/aiff/) | `aiff` | AIFF and AIFF-C |
-| [`zemer-au`](crates/au/) | `au` | Sun/NeXT AU |
-| [`zemer-caf`](crates/caf/) | `caf` | Core Audio Format |
-| [`zemer-raw-pcm`](crates/raw-pcm/) | `raw_pcm` | Headerless PCM |
-| [`zemer-flac`](crates/flac/) | `flac` | Native FLAC and Ogg-FLAC |
-| [`zemer-ogg`](crates/ogg/) | `ogg` | Ogg page and packet reader and writer |
-| [`zemer-vorbis`](crates/vorbis/) | `vorbis` | Ogg Vorbis |
-| [`zemer-opus`](crates/opus/) | `opus` | Ogg Opus |
-| [`zemer-mp3`](crates/mp3/) | `mp3` | MPEG audio layers 1 to 3 (MPL-2.0) |
-| [`zemer-aac`](crates/aac/) | `aac` | AAC-LC, HE-AAC and HE-AAC v2 in ADTS and MP4 (MPL-2.0) |
-| [`zemer-sbr`](crates/sbr/) | `sbr` | Spectral band replication and parametric stereo for HE-AAC (MIT) |
-| [`zemer-mp4`](crates/mp4/) | `mp4` | MP4 and M4A container reader |
-| [`zemer-symphonia-core`](crates/symphonia-core/) | `symphonia_core` | Bit readers, codebooks and IMDCT shared by MP3 and AAC (MPL-2.0) |
-| [`zemer-wavpack`](crates/wavpack/) | `wavpack` | WavPack PCM, float, hybrid and DSD |
-| [`zemer-dsf`](crates/dsf/) | `dsf` | DSF |
-| [`zemer-dsdiff`](crates/dsdiff/) | `dsdiff` | DSDIFF |
-| [`zemer-dst`](crates/dst/) | `dst` | DST decoder and encoder for DSDIFF |
-| [`zemer-g711`](crates/g711/) | `g711` | G.711 A-law and μ-law |
-| [`zemer-g726`](crates/g726/) | `g726` | G.726 ADPCM, also used for G.721 and G.723 |
-| [`zemer-ima-adpcm`](crates/ima-adpcm/) | `ima_adpcm` | IMA ADPCM and Apple IMA4 |
-| [`zemer-ms-adpcm`](crates/ms-adpcm/) | `zemer_ms_adpcm` | Microsoft ADPCM |
-| [`zemer-dwvw`](crates/dwvw/) | `dwvw` | DWVW |
-| [`zemer-id3`](crates/id3/) | `id3` | ID3v2 text and pictures |
-| [`zemer-cue`](crates/cue/) | `cue` | CUE sheets, including BIN/CUE layouts |
-| [`zemer-iso9660`](crates/iso9660/) | `iso9660` | ISO 9660 and Joliet images |
-| [`zemer-zip`](crates/zip/) | `zip` | ZIP archives |
+| [`core`](crates/core/) | `zemer_core` | Decoder and encoder traits, audio specs, errors, MDCT transforms |
+| [`pcm`](crates/pcm/) | `zemer_pcm` | PCM sample formats, buffers and conversion |
+| [`dsd`](crates/dsd/) | `zemer_dsd` | Native DSD buffers and stream specification |
+| [`metadata`](crates/metadata/) | `zemer_metadata` | Format-independent tags and embedded pictures |
+| [`resample`](crates/resample/) | `zemer_resample` | Streaming windowed-sinc sample-rate conversion |
+| [`wav`](crates/wav/) | `wav` | RIFF/WAVE and RF64 |
+| [`aiff`](crates/aiff/) | `aiff` | AIFF and AIFF-C |
+| [`au`](crates/au/) | `au` | Sun/NeXT AU |
+| [`caf`](crates/caf/) | `caf` | Core Audio Format |
+| [`raw-pcm`](crates/raw-pcm/) | `raw_pcm` | Headerless PCM |
+| [`flac`](crates/flac/) | `flac` | Native FLAC and Ogg-FLAC |
+| [`ogg`](crates/ogg/) | `ogg` | Ogg page and packet reader and writer |
+| [`vorbis`](crates/vorbis/) | `vorbis` | Ogg Vorbis |
+| [`opus`](crates/opus/) | `opus` | Ogg Opus |
+| [`mp3`](crates/mp3/) | `mp3` | MPEG audio layers 1 to 3 (MPL-2.0) |
+| [`aac`](crates/aac/) | `aac` | AAC-LC, HE-AAC and HE-AAC v2 in ADTS and MP4 (MPL-2.0) |
+| [`sbr`](crates/sbr/) | `sbr` | Spectral band replication and parametric stereo for HE-AAC (MIT) |
+| [`mp4`](crates/mp4/) | `mp4` | MP4 and M4A container reader |
+| [`symphonia-core`](crates/symphonia-core/) | `symphonia_core` | Bit readers, codebooks and IMDCT shared by MP3 and AAC (MPL-2.0) |
+| [`wavpack`](crates/wavpack/) | `wavpack` | WavPack PCM, float, hybrid and DSD |
+| [`dsf`](crates/dsf/) | `dsf` | DSF |
+| [`dsdiff`](crates/dsdiff/) | `dsdiff` | DSDIFF |
+| [`dst`](crates/dst/) | `dst` | DST decoder and encoder for DSDIFF |
+| [`g711`](crates/g711/) | `g711` | G.711 A-law and μ-law |
+| [`g726`](crates/g726/) | `g726` | G.726 ADPCM, also used for G.721 and G.723 |
+| [`ima-adpcm`](crates/ima-adpcm/) | `ima_adpcm` | IMA ADPCM and Apple IMA4 |
+| [`ms-adpcm`](crates/ms-adpcm/) | `zemer_ms_adpcm` | Microsoft ADPCM |
+| [`dwvw`](crates/dwvw/) | `dwvw` | DWVW |
+| [`id3`](crates/id3/) | `id3` | ID3v2 text and pictures |
+| [`cue`](crates/cue/) | `cue` | CUE sheets, including BIN/CUE layouts |
+| [`iso9660`](crates/iso9660/) | `iso9660` | ISO 9660 and Joliet images |
+| [`zip`](crates/zip/) | `zip` | ZIP archives |
 | [`zemer`](crates/zemer/) | | The `zemer` command-line tool |
 
 Integration tests and their fixtures live in [`tests/`](tests/); unit tests
@@ -187,21 +195,26 @@ CI runs these checks on Linux and Windows with the latest stable Rust, and on
 Linux with Rust 1.85. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
 clean-room rules and what a new format needs.
 
+## Where the code comes from
+
+Most of Zemer is original code written from public specifications. These parts
+are ported from other projects and keep their original licences:
+
+| Part | Source | Licence |
+|---|---|---|
+| `crates/mp3`, `crates/aac` (AAC-LC) and `crates/symphonia-core` | [Symphonia](https://github.com/pdeljanov/Symphonia) 0.5.5 | MPL-2.0 |
+| `crates/sbr` (HE-AAC SBR and parametric stereo) | [aac-decoder](https://crates.io/crates/aac-decoder) 0.0.3 | MIT |
+| The Opus SILK decoder in `crates/opus` | Reference code published with RFC 6716 | BSD |
+
+The MPL applies file by file, so the rest of Zemer keeps its licence, but
+anyone distributing a build that includes the MPL crates must make the source
+of those files available.
+
 ## License
 
-Zemer is licensed under either the [MIT license](LICENSE-MIT) or the
-[Apache License 2.0](LICENSE-APACHE), at your option, with these exceptions:
-
-- `crates/symphonia-core`, `crates/mp3` and `crates/aac` are ported from
-  [Symphonia](https://github.com/pdeljanov/Symphonia) 0.5.5 and licensed under
-  the Mozilla Public License 2.0 ([`LICENSES/MPL-2.0.txt`](LICENSES/MPL-2.0.txt)).
-  The MPL applies file by file, so the rest of Zemer keeps its licence, but
-  anyone distributing a build that includes these crates must make the source
-  of those files available.
-- `crates/sbr` comes from the MIT-licensed
-  [aac-decoder](https://crates.io/crates/aac-decoder) 0.0.3 and stays under
-  the MIT license.
-- The Opus SILK decoder is translated from the reference code published with
-  RFC 6716 and keeps its BSD licence.
-
-[`NOTICE`](NOTICE) records the attribution and licence text for each.
+Zemer is licensed under either the [MIT license](LICENSES/MIT.txt) or the
+[Apache License 2.0](LICENSES/Apache-2.0.txt), at your option, apart from the
+ported parts listed above. Every licence text is in [`LICENSES/`](LICENSES/):
+[`MPL-2.0.txt`](LICENSES/MPL-2.0.txt) for the Symphonia ports,
+[`MIT-aac-decoder.txt`](LICENSES/MIT-aac-decoder.txt) for `crates/sbr`, and
+[`NOTICE`](LICENSES/NOTICE) for the attributions and the RFC 6716 BSD notice.

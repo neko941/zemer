@@ -5,7 +5,7 @@
 //! SILK output is defined by integer arithmetic. Operations the reference
 //! allows to wrap use wrapping arithmetic here.
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
-// IETF Trust and Skype Limited, BSD license); see NOTICE.
+// IETF Trust and Skype Limited, BSD license); see LICENSES/NOTICE.
 
 /// `(a * (b as i16)) >> 16` with a 64-bit product.
 #[inline]

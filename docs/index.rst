@@ -25,16 +25,19 @@ Zemer covers:
 * **Conversion:** streaming sample-rate conversion in ``zemer-resample`` and a
   ``zemer`` command-line tool with JSON output.
 
-Formats are written from published specifications and original tests. The
-MP3 and AAC decoders are the exception: they are ported from Symphonia under
-the MPL-2.0, with HE-AAC tools from the MIT-licensed aac-decoder crate (see
-:doc:`mp3-aac`).
+Zemer is pure Rust and mostly clean-room: most formats are written from
+published specifications and original tests. A few parts are ported: the MP3
+and AAC-LC decoders from Symphonia under the MPL-2.0, the HE-AAC tools from the
+MIT-licensed aac-decoder crate (see :doc:`mp3-aac`), and the Opus SILK decoder
+from the BSD-licensed reference code in RFC 6716. Zemer has no playback, audio
+device or GUI code, so it runs without a display or sound card.
 
 .. toctree::
    :maxdepth: 2
    :caption: User guide
 
    getting-started
+   formats
    wav
    aiff
    au
@@ -53,6 +56,6 @@ the MPL-2.0, with HE-AAC tools from the MIT-licensed aac-decoder crate (see
    architecture
    api
 
-The repository's ``FORMATS.md`` lists what each format supports and how it was
-checked, ``ROADMAP.md`` lists planned work, and ``CONTRIBUTING.md`` explains
-how to add a format.
+:doc:`formats` lists what each format supports, how it was checked and what is
+not offered yet. The repository's ``CONTRIBUTING.md`` explains how to add a
+format.

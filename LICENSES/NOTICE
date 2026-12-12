@@ -52,7 +52,7 @@ https://github.com/pdeljanov/Symphonia. Symphonia's AAC decoder includes code
 originally written for the NihAV project by Kostya Shishkov and relicensed
 with the author's permission, as its file headers say.
 These files are not clean-room code. They are distributed under the Mozilla
-Public License, v. 2.0 (see LICENSES/MPL-2.0.txt and each crate's LICENSE file),
+Public License, v. 2.0 (see LICENSES/MPL-2.0.txt),
 not under Zemer's MIT or Apache-2.0 licence. Each ported file keeps its MPL-2.0
 header and says how it was modified for Zemer. The MPL applies file by file, so
 the rest of Zemer keeps its own licence; distributing a build that includes
@@ -63,7 +63,7 @@ Spectral band replication and parametric stereo (HE-AAC)
 The crate in crates/sbr (package zemer-sbr) holds the SBR and PS tools of
 aac-decoder 0.0.3 (https://crates.io/crates/aac-decoder), Copyright (c) 2026
 StayBlue, whose author implemented it from ISO/IEC 13818-7 and ISO/IEC
-14496-3. It is distributed under the MIT licence (see crates/sbr/LICENSE),
+14496-3. It is distributed under the MIT licence (see LICENSES/MIT-aac-decoder.txt),
 whose notice follows. Each file keeps its copyright header and says whether it
 was modified for Zemer.
 

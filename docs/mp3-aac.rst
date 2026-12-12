@@ -16,7 +16,7 @@ they are not clean-room code:
   MIT-licensed `aac-decoder <https://crates.io/crates/aac-decoder>`_ 0.0.3 and
   stay under the MIT license.
 
-The repository's ``NOTICE`` file records the attribution for both.
+The repository's ``LICENSES/NOTICE`` file records the attribution for both.
 
 MPEG audio
 ----------

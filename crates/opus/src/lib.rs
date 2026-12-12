@@ -4,7 +4,7 @@
 //! and CELT packets (RFC 6716, with the RFC 8251 corrections) for every
 //! channel mapping. CELT is written from the RFC text. SILK and the frame
 //! layer that joins it to CELT are translated from the reference decoder that
-//! RFC 6716 publishes as part of the specification (BSD license, see NOTICE).
+//! RFC 6716 publishes as part of the specification (BSD license, see LICENSES/NOTICE).
 //! No other implementation's code is copied, linked, or vendored.
 
 #[allow(dead_code)]

@@ -1,7 +1,7 @@
 //! Normalized line spectral frequency (NLSF) decoding and conversion to
 //! LPC coefficients (RFC 6716, sections 4.2.7.5.1 to 4.2.7.5.8).
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
-// IETF Trust and Skype Limited, BSD license); see NOTICE.
+// IETF Trust and Skype Limited, BSD license); see LICENSES/NOTICE.
 
 use std::cmp::Ordering;
 
