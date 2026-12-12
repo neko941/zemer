@@ -271,8 +271,8 @@ mod tests {
         data.env[1][..n_high].fill(2);
         data.noise[0][..t.n_q()].fill(3);
         let v = Scalefactors::decode(&data, &t, &Previous::default(), 1);
-        for k in 0..n_low {
-            assert_eq!(v.env[0][k], 10 + k as i32);
+        for (k, &value) in v.env[0][..n_low].iter().enumerate() {
+            assert_eq!(value, 10 + k as i32);
         }
         for k in 0..n_high {
             let i = t.low.iter().rposition(|&f| f <= t.high[k]).unwrap();
