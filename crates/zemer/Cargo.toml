@@ -20,6 +20,7 @@ ogg.workspace = true
 opus.workspace = true
 mp3.workspace = true
 aac.workspace = true
+mp4.workspace = true
 vorbis.workspace = true
 wavpack.workspace = true
 aiff.workspace = true

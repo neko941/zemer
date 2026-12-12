@@ -920,3 +920,27 @@ ID3v2 title and artist (`-write_id3v2 1`), 22.05 kHz mono 48 kbit/s, and
 clip as little-endian interleaved Float32, used as the reference by
 `tests/aac_interop.rs`. ADTS has no gapless information, so both FFmpeg and
 Zemer output the encoder's 1024 priming samples and every whole frame.
+
+## AAC in MP4 (M4A)
+
+`tests/fixtures/aac/lc-44k-stereo.m4a` and `lc-44k-stereo-fragmented.m4a` are
+0.4-second clips of a synthetic signal (two tones and a sweep from FFmpeg's
+`aevalsrc`), encoded as 44.1 kHz stereo AAC-LC at 128 kbit/s by FFmpeg 6.1.1's
+native `aac` encoder. The first is a plain M4A with an edit list, `ilst` tags
+(title, artist, album, track 2 of 5, date) and an 8x8 PNG cover; the second
+is written with `-movflags +frag_keyframe+empty_moov+default_base_moof
+-frag_duration 100000`, so its samples are in movie fragments. Each
+`*-m4a.f32` file is FFmpeg 6.1.1's decode of the clip as little-endian
+interleaved Float32. FFmpeg drops the 1024 priming frames given by the edit
+list but keeps the padding of the final frame, so `tests/aac_mp4.rs` compares
+Zemer's trimmed output with the start of the reference. `alac-44k-mono.m4a` is
+a 0.1-second Apple Lossless clip from FFmpeg's `alac` encoder, used to check
+that a track Zemer cannot decode is reported as unsupported.
+
+| File | SHA-256 |
+| --- | --- |
+| `aac/lc-44k-stereo.m4a` | `ce4e68008af39532e84580c4ff556a0e10650ddd6e13a621321be6a137bb2605` |
+| `aac/lc-44k-stereo-m4a.f32` | `842e59d482eab9c75f14b84d9811034337631f6635c7c2e1929109a525369486` |
+| `aac/lc-44k-stereo-fragmented.m4a` | `f48b3d28c11cbb4f428bee2abb6f5c7ef356179ff876b15810787604ce01a455` |
+| `aac/lc-44k-stereo-fragmented-m4a.f32` | `b7a70eb62c2ff437e5066dbfc9a1211e9e7bd84d1d8dc343b578904f471e0d1b` |
+| `aac/alac-44k-mono.m4a` | `caf85434ee9b200d19cdd4720a78a1bf2f258cc08045d029f2f3a5b6244e264e` |

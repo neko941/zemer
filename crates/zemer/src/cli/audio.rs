@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use aac::AacDecoder;
+use aac::{AacDecoder, Mp4AacDecoder};
 use aiff::{
     AiffAudioRecording, AiffComment, AiffDecoder, AiffEncoder, AiffInstrument, AiffMarker, G726Rate,
 };
@@ -1202,6 +1202,26 @@ pub(super) fn open_decoder(
         has_signature(&mut file, b"FORM").map_err(|error| cli_audio_error(error.into(), path))?;
     file.seek(SeekFrom::Start(0))
         .map_err(|error| cli_audio_error(error.into(), path))?;
+    let mut head = [0_u8; 8];
+    let head_len =
+        read_up_to(&mut file, &mut head).map_err(|error| cli_audio_error(error.into(), path))?;
+    file.seek(SeekFrom::Start(0))
+        .map_err(|error| cli_audio_error(error.into(), path))?;
+    if mp4::sniff(&head[..head_len]) {
+        let decoder = Mp4AacDecoder::new(io::BufReader::new(file))
+            .map_err(|error| cli_audio_error(error, path))?;
+        return Ok(AudioInput {
+            decoder: Box::new(decoder),
+            format: "mp4-aac",
+            container: None,
+            aiff_comments: None,
+            aiff_markers: None,
+            aiff_instrument: None,
+            aiff_audio_recording: None,
+            aiff_id3_tag: None,
+            au_annotation: None,
+        });
+    }
     let mpeg = if is_flac || is_ogg || is_wavpack || is_au || is_caf || is_form {
         None
     } else {

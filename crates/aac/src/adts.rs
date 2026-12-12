@@ -154,6 +154,11 @@ impl AacFrameDecoder {
         self.spec
     }
 
+    /// Output sample frames produced by each decoded access unit.
+    pub fn frames_per_packet(&self) -> usize {
+        SAMPLES_PER_FRAME
+    }
+
     /// Decodes one raw frame into 1024 interleaved sample frames.
     pub fn decode(&mut self, frame: &[u8]) -> Result<PcmBuffer, AudioError> {
         let channels = usize::from(self.spec.channels());
