@@ -307,6 +307,49 @@ signed zero, subnormals, infinities, and NaNs. The crate uses only Rust's
 standard library, ``zemer-core``, and ``zemer-metadata``; no external codec
 implementation is linked.
 
+Crate ``zemer-opus``
+--------------------
+
+* ``OpusDecoder`` — implements ``AudioDecoder`` for Ogg Opus files and returns
+  48 kHz Float32 with pre-skip, output gain and end trimming applied.
+* ``OpusStreamReader``, ``OpusHead`` and ``OpusTags`` — the Ogg mapping, for
+  callers that want packets rather than PCM.
+* ``OpusPacketDecoder`` and ``OpusMultistreamDecoder`` — decode single packets
+  for one stream or a multichannel mapping.
+
+Crate ``zemer-mp3``
+-------------------
+
+* ``Mp3Decoder<R>`` — implements ``AudioDecoder`` for MPEG audio layers 1 to 3,
+  with ID3v2 metadata and gapless trimming. ``info()`` returns
+  ``Mp3StreamInfo``.
+
+Crate ``zemer-mp4``
+-------------------
+
+* ``sniff`` — tells whether the first bytes of a file look like an ISO base
+  media file.
+* ``Mp4Reader<R>`` — parses ``moov`` and any ``moof`` fragments, lists
+  ``AudioTrack`` values with their codec, sample table and ``Gapless`` data,
+  and reads each ``Sample``.
+
+Crate ``zemer-aac``
+-------------------
+
+* ``AacDecoder<R>`` — implements ``AudioDecoder`` for ADTS streams.
+* ``Mp4AacDecoder<R>`` — implements ``AudioDecoder`` for the first AAC track of
+  an MP4 or M4A file, trimmed to its gapless length.
+* ``AacFrameDecoder`` — decodes raw AAC frames from an AudioSpecificConfig.
+* ``sbr()`` and ``parametric_stereo()`` report whether a stream is HE-AAC or
+  HE-AAC v2.
+
+Crate ``zemer-sbr``
+-------------------
+
+* ``Element`` — the spectral band replication tool for one channel element,
+  or the parametric stereo tool with ``Element::parametric``. ``zemer-aac``
+  drives it; most callers do not need it directly.
+
 Generate complete local Rust API documentation from the repository root:
 
 .. code-block:: console

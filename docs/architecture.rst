@@ -15,7 +15,7 @@ writers:
 * ``zemer-core`` defines streaming decoder/encoder traits, provides shared
   forward/inverse MDCT transforms, and re-exports the metadata and PCM types.
 * ``g711`` contains format-independent A-law/μ-law sample conversion reused by
-  WAVE and AIFF-C.
+  WAVE, AIFF-C, AU and CAF.
 * ``ogg`` validates Ogg page framing/CRC and exposes bounded packets; codec
   mapping rules remain in their own crates.
 * ``wav`` implements RIFF/WAVE and ``aiff`` implements AIFF/AIFC on top of
@@ -32,6 +32,11 @@ writers:
   audio container implementation.
 * ``iso9660`` inspects generic ISO 9660 filesystems and streams file contents;
   it does not parse SACD DSD images.
+* ``vorbis`` and ``opus`` decode their codecs from Ogg through ``ogg``.
+* ``mp4`` reads the ISO base media container (MP4, M4A) and hands audio
+  samples to a codec crate. ``aac`` decodes AAC from ADTS or from ``mp4``, and
+  uses ``sbr`` for HE-AAC's spectral band replication and parametric stereo.
+  ``mp3`` and ``aac`` share bit readers and transforms in ``symphonia-core``.
 
 Format crates and codecs should remain independent when multiple containers
 can carry the same audio encoding. For example, PCM can be used by WAV, AIFF,
