@@ -230,8 +230,8 @@ impl<R: Read + Seek> DsdDecoder for DsfDecoder<R> {
             .try_reserve_exact(output_len)
             .map_err(|_| AudioError::InvalidData("DSF output block is too large"))?;
         for frame in within_block..within_block + frames {
-            for channel in 0..self.channels {
-                output.push(self.channel_blocks[channel][frame]);
+            for block in &self.channel_blocks[..self.channels] {
+                output.push(block[frame]);
             }
         }
         self.emitted_octets += frames as u64;

@@ -4,6 +4,8 @@
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
 // IETF Trust and Skype Limited, BSD license); see NOTICE.
 
+use std::cmp::Ordering;
+
 use super::fixed::*;
 use super::lpc::{MAX_LPC_ORDER, NLSF_CB_NB_MB, NLSF_CB_WB, NlsfCodebook, lpc_inverse_pred_gain};
 use super::lpc::{nlsf_decode, nlsf_unpack, nlsf2a};
@@ -410,10 +412,10 @@ impl ChannelDecoder {
         for i in 0..self.frame_length {
             rand_seed = rand(rand_seed);
             let mut exc = pulses[i] << 14;
-            if exc > 0 {
-                exc -= QUANT_LEVEL_ADJUST_Q10 << 4;
-            } else if exc < 0 {
-                exc += QUANT_LEVEL_ADJUST_Q10 << 4;
+            match exc.cmp(&0) {
+                Ordering::Greater => exc -= QUANT_LEVEL_ADJUST_Q10 << 4,
+                Ordering::Less => exc += QUANT_LEVEL_ADJUST_Q10 << 4,
+                Ordering::Equal => {}
             }
             exc += offset_q10 << 4;
             if rand_seed < 0 {
@@ -754,10 +756,10 @@ impl ChannelDecoder {
         }
         if plc.last_frame_lost {
             let (mut energy, energy_shift) = sum_sqr_shift(frame);
-            if energy_shift > plc.conc_energy_shift {
-                plc.conc_energy >>= energy_shift - plc.conc_energy_shift;
-            } else if energy_shift < plc.conc_energy_shift {
-                energy >>= plc.conc_energy_shift - energy_shift;
+            match energy_shift.cmp(&plc.conc_energy_shift) {
+                Ordering::Greater => plc.conc_energy >>= energy_shift - plc.conc_energy_shift,
+                Ordering::Less => energy >>= plc.conc_energy_shift - energy_shift,
+                Ordering::Equal => {}
             }
             if energy > plc.conc_energy {
                 let lz = clz32(plc.conc_energy) - 1;

@@ -14,6 +14,8 @@ mod lpc;
 mod resampler;
 mod tables;
 
+use std::cmp::Ordering;
+
 use crate::ec::EcDecoder;
 pub(crate) use channel::LostFlag;
 use channel::{ChannelDecoder, CondCoding, TYPE_NO_VOICE_ACTIVITY};
@@ -366,12 +368,16 @@ fn stereo_ms_to_lr(
     let delta0 = rshift_round(smulbb(pred_q13[0] - pred0, denom_q16), 16);
     let delta1 = rshift_round(smulbb(pred_q13[1] - pred1, denom_q16), 16);
     for n in 0..len {
-        if n < interp {
-            pred0 += delta0;
-            pred1 += delta1;
-        } else if n == interp {
-            pred0 = pred_q13[0];
-            pred1 = pred_q13[1];
+        match n.cmp(&interp) {
+            Ordering::Less => {
+                pred0 += delta0;
+                pred1 += delta1;
+            }
+            Ordering::Equal => {
+                pred0 = pred_q13[0];
+                pred1 = pred_q13[1];
+            }
+            Ordering::Greater => {}
         }
         let mid = i32::from(x1[n]) + i32::from(x1[n + 2]) + (i32::from(x1[n + 1]) << 1);
         let mut sum = mid << 9;

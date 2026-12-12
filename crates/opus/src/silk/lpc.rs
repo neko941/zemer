@@ -3,6 +3,8 @@
 // Translated from the RFC 6716 reference decoder (Copyright (c) 2006-2012
 // IETF Trust and Skype Limited, BSD license); see NOTICE.
 
+use std::cmp::Ordering;
+
 use super::fixed::{
     bwexpander_32, clz32, inverse32_varq, limit, rshift_round, rshift_round64, sat16, smlawb,
     smmul, smulbb, sqrt_approx,
@@ -81,10 +83,10 @@ fn residual_dequant(indices: &[i8], pred_q8: &[u8], step_q16: i32, order: usize)
     for i in (0..order).rev() {
         let pred_q10 = smulbb(out_q10, i32::from(pred_q8[i])) >> 8;
         out_q10 = i32::from(indices[i]) << 10;
-        if out_q10 > 0 {
-            out_q10 -= NLSF_QUANT_LEVEL_ADJ_Q10;
-        } else if out_q10 < 0 {
-            out_q10 += NLSF_QUANT_LEVEL_ADJ_Q10;
+        match out_q10.cmp(&0) {
+            Ordering::Greater => out_q10 -= NLSF_QUANT_LEVEL_ADJ_Q10,
+            Ordering::Less => out_q10 += NLSF_QUANT_LEVEL_ADJ_Q10,
+            Ordering::Equal => {}
         }
         out_q10 = smlawb(pred_q10, out_q10, step_q16);
         x_q10[i] = out_q10 as i16;
