@@ -485,78 +485,6 @@ pub fn frequency_inversion(samples: &mut [f32; 576]) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::imdct12_win;
-    use super::IMDCT_WINDOWS;
-    use std::f64;
-
-    fn imdct12_analytical(x: &[f32; 6]) -> [f32; 12] {
-        const PI_24: f64 = f64::consts::PI / 24.0;
-
-        let mut result = [0f32; 12];
-
-        for i in 0..12 {
-            let mut sum = 0.0;
-            for k in 0..6 {
-                sum +=
-                    (x[k] as f64) * (PI_24 * ((2 * i + (12 / 2) + 1) * (2 * k + 1)) as f64).cos();
-            }
-            result[i] = sum as f32;
-        }
-
-        result
-    }
-
-    #[test]
-    fn verify_imdct12_win() {
-        const TEST_VECTOR: [f32; 18] = [
-            0.0976, 0.9321, 0.6138, 0.0857, 0.0433, 0.4855, 0.2144, 0.8488, //
-            0.6889, 0.2983, 0.1957, 0.7037, 0.0052, 0.0197, 0.3188, 0.5123, //
-            0.2994, 0.7157,
-        ];
-
-        let window = &IMDCT_WINDOWS[2];
-
-        let mut actual = TEST_VECTOR;
-        let mut overlap = [0.0; 18];
-        imdct12_win(&mut actual, window, &mut overlap);
-
-        // The following block performs 3 analytical 12-point IMDCTs over the test vector, and then
-        // windows and overlaps the results to generate the final result.
-        let expected = {
-            let mut expected = [0f32; 36];
-
-            let mut x0 = [0f32; 6];
-            let mut x1 = [0f32; 6];
-            let mut x2 = [0f32; 6];
-
-            for i in 0..6 {
-                x0[i] = TEST_VECTOR[3 * i + 0];
-                x1[i] = TEST_VECTOR[3 * i + 1];
-                x2[i] = TEST_VECTOR[3 * i + 2];
-            }
-
-            let imdct0 = imdct12_analytical(&x0);
-            let imdct1 = imdct12_analytical(&x1);
-            let imdct2 = imdct12_analytical(&x2);
-
-            for i in 0..12 {
-                expected[6 + i] += imdct0[i] * window[i];
-                expected[12 + i] += imdct1[i] * window[i];
-                expected[18 + i] += imdct2[i] * window[i];
-            }
-
-            expected
-        };
-
-        for i in 0..18 {
-            assert!((expected[i] - actual[i]).abs() < 0.00001);
-            assert!((expected[i + 18] - overlap[i]).abs() < 0.00001);
-        }
-    }
-}
-
 mod imdct36 {
     /// Performs an Inverse Modified Discrete Cosine Transform (IMDCT) transforming 18
     /// frequency-domain input samples, into 36 time-domain output samples.
@@ -820,6 +748,78 @@ mod imdct36 {
                 assert!((expected[i] - actual[i]).abs() < 0.00001);
                 assert!((expected[i + 18] - overlap[i]).abs() < 0.00001);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::imdct12_win;
+    use super::IMDCT_WINDOWS;
+    use std::f64;
+
+    fn imdct12_analytical(x: &[f32; 6]) -> [f32; 12] {
+        const PI_24: f64 = f64::consts::PI / 24.0;
+
+        let mut result = [0f32; 12];
+
+        for i in 0..12 {
+            let mut sum = 0.0;
+            for k in 0..6 {
+                sum +=
+                    (x[k] as f64) * (PI_24 * ((2 * i + (12 / 2) + 1) * (2 * k + 1)) as f64).cos();
+            }
+            result[i] = sum as f32;
+        }
+
+        result
+    }
+
+    #[test]
+    fn verify_imdct12_win() {
+        const TEST_VECTOR: [f32; 18] = [
+            0.0976, 0.9321, 0.6138, 0.0857, 0.0433, 0.4855, 0.2144, 0.8488, //
+            0.6889, 0.2983, 0.1957, 0.7037, 0.0052, 0.0197, 0.3188, 0.5123, //
+            0.2994, 0.7157,
+        ];
+
+        let window = &IMDCT_WINDOWS[2];
+
+        let mut actual = TEST_VECTOR;
+        let mut overlap = [0.0; 18];
+        imdct12_win(&mut actual, window, &mut overlap);
+
+        // The following block performs 3 analytical 12-point IMDCTs over the test vector, and then
+        // windows and overlaps the results to generate the final result.
+        let expected = {
+            let mut expected = [0f32; 36];
+
+            let mut x0 = [0f32; 6];
+            let mut x1 = [0f32; 6];
+            let mut x2 = [0f32; 6];
+
+            for i in 0..6 {
+                x0[i] = TEST_VECTOR[3 * i + 0];
+                x1[i] = TEST_VECTOR[3 * i + 1];
+                x2[i] = TEST_VECTOR[3 * i + 2];
+            }
+
+            let imdct0 = imdct12_analytical(&x0);
+            let imdct1 = imdct12_analytical(&x1);
+            let imdct2 = imdct12_analytical(&x2);
+
+            for i in 0..12 {
+                expected[6 + i] += imdct0[i] * window[i];
+                expected[12 + i] += imdct1[i] * window[i];
+                expected[18 + i] += imdct2[i] * window[i];
+            }
+
+            expected
+        };
+
+        for i in 0..18 {
+            assert!((expected[i] - actual[i]).abs() < 0.00001);
+            assert!((expected[i + 18] - overlap[i]).abs() < 0.00001);
         }
     }
 }

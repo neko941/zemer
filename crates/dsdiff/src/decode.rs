@@ -349,21 +349,6 @@ impl<R: Read + Seek> DsdDecoder for DsdiffDecoder<R> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{MAX_DSD_OUTPUT_BYTES, bounded_output_frames};
-
-    #[test]
-    fn bounds_dsd_output_by_bytes_even_at_maximum_channel_count() {
-        let channels = usize::from(u16::MAX);
-        let frames = bounded_output_frames(8192, channels);
-
-        assert_eq!(frames, 256);
-        assert!(frames * channels <= MAX_DSD_OUTPUT_BYTES);
-        assert_eq!(bounded_output_frames(8192, 2), 8192);
-    }
-}
-
 struct Properties {
     sample_rate: u32,
     channels: Vec<[u8; 4]>,
@@ -901,5 +886,20 @@ fn speaker_mask(channels: &[[u8; 4]]) -> Option<u32> {
             Some(0x3f)
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_DSD_OUTPUT_BYTES, bounded_output_frames};
+
+    #[test]
+    fn bounds_dsd_output_by_bytes_even_at_maximum_channel_count() {
+        let channels = usize::from(u16::MAX);
+        let frames = bounded_output_frames(8192, channels);
+
+        assert_eq!(frames, 256);
+        assert!(frames * channels <= MAX_DSD_OUTPUT_BYTES);
+        assert_eq!(bounded_output_frames(8192, 2), 8192);
     }
 }
