@@ -134,6 +134,10 @@ name = "zemer-dwvw"
 version = "1.0.0"
 
 [[package]]
+name = "zemer-filter"
+version = "1.0.0"
+
+[[package]]
 name = "zemer-flac"
 version = "1.0.0"
 dependencies = [
