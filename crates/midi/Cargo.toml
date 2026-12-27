@@ -1,0 +1,11 @@
+[package]
+name = "zemer-midi"
+description = "Standard MIDI File reader and writer for Zemer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+

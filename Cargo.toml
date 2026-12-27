@@ -33,6 +33,9 @@ members = [
     "crates/mp4",
     "crates/sbr",
     "crates/filter",
+    "crates/loudness",
+    "crates/midi",
+    "crates/ffi",
     "crates/zemer",
 ]
 resolver = "2"
@@ -74,6 +77,9 @@ mp3.workspace = true
 aac.workspace = true
 mp4.workspace = true
 resample.workspace = true
+filter.workspace = true
+loudness.workspace = true
+midi.workspace = true
 
 [workspace.package]
 edition = "2024"
@@ -115,5 +121,7 @@ mp3 = { package = "zemer-mp3", path = "crates/mp3", version = "1.0.0" }
 aac = { package = "zemer-aac", path = "crates/aac", version = "1.0.0" }
 sbr = { package = "zemer-sbr", path = "crates/sbr", version = "1.0.0" }
 mp4 = { package = "zemer-mp4", path = "crates/mp4", version = "1.0.0" }
-zemer-filter = { path = "crates/filter", version = "1.0.0" }
+filter = { package = "zemer-filter", path = "crates/filter", version = "1.0.0" }
+loudness = { package = "zemer-loudness", path = "crates/loudness", version = "1.0.0" }
+midi = { package = "zemer-midi", path = "crates/midi", version = "1.0.0" }
 encoding_rs = "=0.8.35"

@@ -1,8 +1,16 @@
 //! Streaming PCM sample-rate conversion using a windowed-sinc low-pass filter.
+//!
+//! [`StreamingResampler`] converts blocks of PCM with one of two filters, see
+//! [`ResampleFilter`]. [`SharpResampler`] and [`resample_sharp`] offer the
+//! sharp filter for single channels of `f64` samples.
+
+mod sharp;
 
 use std::collections::VecDeque;
 
 use zemer_pcm::{AudioSpec, PcmBuffer, SampleFormat, Samples, convert_sample_format};
+
+pub use sharp::{SharpResampler, resample_sharp};
 
 const RADIUS: i64 = 16;
 const MAX_RATE_RATIO: u64 = 64;
@@ -18,6 +26,18 @@ impl std::fmt::Display for ResampleError {
 
 impl std::error::Error for ResampleError {}
 
+/// Low-pass filter used by [`StreamingResampler`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ResampleFilter {
+    /// 32-tap Blackman-windowed sinc that starts to fall early and lets little
+    /// through above the band. The end samples are held at the ends.
+    #[default]
+    Smooth,
+    /// Kaiser-windowed sinc that keeps more of the top of the band; see
+    /// [`SharpResampler`]. Silence is assumed beyond the ends.
+    Sharp,
+}
+
 /// Converts a PCM stream while keeping only the filter's working window in memory.
 /// Output is normalized Float64 PCM so callers choose their final sample format.
 pub struct StreamingResampler {
@@ -31,10 +51,20 @@ pub struct StreamingResampler {
     input_frames: u64,
     next_output: u64,
     finished: bool,
+    /// One converter per channel when the sharp filter is chosen.
+    sharp: Vec<SharpResampler>,
 }
 
 impl StreamingResampler {
     pub fn new(input_spec: AudioSpec, output_rate: u32) -> Result<Self, ResampleError> {
+        Self::with_filter(input_spec, output_rate, ResampleFilter::default())
+    }
+
+    pub fn with_filter(
+        input_spec: AudioSpec,
+        output_rate: u32,
+        filter: ResampleFilter,
+    ) -> Result<Self, ResampleError> {
         if output_rate == 0 {
             return Err(ResampleError(
                 "output sample rate must be greater than zero",
@@ -56,6 +86,13 @@ impl StreamingResampler {
             input_spec.speaker_mask(),
         )
         .map_err(|_| ResampleError("invalid output audio specification"))?;
+        let sharp = match filter {
+            ResampleFilter::Sharp if input_rate != output_rate_u64 => {
+                let converter = SharpResampler::new(output_rate, input_spec.sample_rate())?;
+                vec![converter; usize::from(input_spec.channels())]
+            }
+            _ => Vec::new(),
+        };
         Ok(Self {
             input_spec,
             output_spec,
@@ -67,6 +104,7 @@ impl StreamingResampler {
             input_frames: 0,
             next_output: 0,
             finished: false,
+            sharp,
         })
     }
 
@@ -99,16 +137,45 @@ impl StreamingResampler {
             self.next_output = input_frames;
             return Ok(converted);
         }
+        if !self.sharp.is_empty() {
+            let mut outputs = vec![Vec::new(); self.channels];
+            let mut channel_samples = Vec::with_capacity(input.frames());
+            for (channel, (converter, output)) in
+                self.sharp.iter_mut().zip(&mut outputs).enumerate()
+            {
+                channel_samples.clear();
+                channel_samples.extend(values.iter().skip(channel).step_by(self.channels));
+                converter.push(&channel_samples, output);
+            }
+            return self.interleave(&outputs);
+        }
         self.samples.extend(values.iter().copied());
         self.produce(false)
     }
 
-    /// Flushes the filter using edge extension and returns the final output frames.
+    fn interleave(&self, channels: &[Vec<f64>]) -> Result<PcmBuffer, ResampleError> {
+        let frames = channels.first().map_or(0, Vec::len);
+        let mut output = Vec::with_capacity(frames * channels.len());
+        for frame in 0..frames {
+            output.extend(channels.iter().map(|channel| channel[frame]));
+        }
+        PcmBuffer::new(self.output_spec, Samples::F64(output))
+            .map_err(|_| ResampleError("invalid resampler output block"))
+    }
+
+    /// Flushes the filter and returns the final output frames.
     pub fn finish(&mut self) -> Result<PcmBuffer, ResampleError> {
         if self.finished {
             return Err(ResampleError("resampler is already finished"));
         }
         self.finished = true;
+        if !self.sharp.is_empty() {
+            let mut outputs = vec![Vec::new(); self.channels];
+            for (converter, output) in self.sharp.drain(..).zip(&mut outputs) {
+                converter.finish(output);
+            }
+            return self.interleave(&outputs);
+        }
         self.produce(true)
     }
 
@@ -215,7 +282,7 @@ impl StreamingResampler {
 mod tests {
     use zemer_pcm::{AudioSpec, PcmBuffer, SampleFormat, Samples};
 
-    use super::StreamingResampler;
+    use super::{ResampleFilter, StreamingResampler, resample_sharp};
 
     fn audio(rate: u32, channels: u16, samples: Vec<i16>) -> PcmBuffer {
         PcmBuffer::new(
@@ -374,5 +441,36 @@ mod tests {
     fn rejects_extreme_sample_rate_ratios() {
         let spec = AudioSpec::new(1, 1, SampleFormat::PcmI16).unwrap();
         assert!(StreamingResampler::new(spec, 65).is_err());
+    }
+
+    #[test]
+    fn sharp_filter_streams_every_channel_like_the_single_channel_function() {
+        let left: Vec<f64> = (0..2000).map(|i| (f64::from(i) * 0.3).sin()).collect();
+        let right: Vec<f64> = (0..2000).map(|i| (f64::from(i) * 0.7).cos()).collect();
+        let spec = AudioSpec::new(44_100, 2, SampleFormat::Float64).unwrap();
+        let mut resampler =
+            StreamingResampler::with_filter(spec, 48_000, ResampleFilter::Sharp).unwrap();
+        let frames: Vec<f64> = left
+            .iter()
+            .zip(&right)
+            .flat_map(|(l, r)| [*l, *r])
+            .collect();
+        let mut output = Vec::new();
+        for block in frames.chunks(2 * 333) {
+            let block = PcmBuffer::new(spec, Samples::F64(block.to_vec())).unwrap();
+            let Samples::F64(values) = resampler.push(&block).unwrap().samples().clone() else {
+                unreachable!()
+            };
+            output.extend(values);
+        }
+        let Samples::F64(values) = resampler.finish().unwrap().samples().clone() else {
+            unreachable!()
+        };
+        output.extend(values);
+        for (channel, input) in [&left, &right].into_iter().enumerate() {
+            let want = resample_sharp(input, 48_000, 44_100).unwrap();
+            let got: Vec<f64> = output.iter().skip(channel).step_by(2).copied().collect();
+            assert_eq!(got, want);
+        }
     }
 }

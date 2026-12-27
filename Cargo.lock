@@ -29,10 +29,13 @@ dependencies = [
  "zemer-cue",
  "zemer-dsdiff",
  "zemer-dsf",
+ "zemer-filter",
  "zemer-flac",
  "zemer-g711",
  "zemer-ima-adpcm",
  "zemer-iso9660",
+ "zemer-loudness",
+ "zemer-midi",
  "zemer-mp3",
  "zemer-mp4",
  "zemer-ogg",
@@ -134,6 +137,18 @@ name = "zemer-dwvw"
 version = "1.0.0"
 
 [[package]]
+name = "zemer-ffi"
+version = "1.0.0"
+dependencies = [
+ "zemer-core",
+ "zemer-filter",
+ "zemer-loudness",
+ "zemer-midi",
+ "zemer-resample",
+ "zemer-wav",
+]
+
+[[package]]
 name = "zemer-filter"
 version = "1.0.0"
 
@@ -172,7 +187,20 @@ name = "zemer-iso9660"
 version = "1.0.0"
 
 [[package]]
+name = "zemer-loudness"
+version = "1.0.0"
+dependencies = [
+ "zemer-filter",
+ "zemer-pcm",
+ "zemer-resample",
+]
+
+[[package]]
 name = "zemer-metadata"
+version = "1.0.0"
+
+[[package]]
+name = "zemer-midi"
 version = "1.0.0"
 
 [[package]]
@@ -250,10 +278,13 @@ dependencies = [
  "zemer-dsf",
  "zemer-dst",
  "zemer-dwvw",
+ "zemer-filter",
  "zemer-flac",
  "zemer-g711",
  "zemer-ima-adpcm",
  "zemer-iso9660",
+ "zemer-loudness",
+ "zemer-midi",
  "zemer-mp3",
  "zemer-mp4",
  "zemer-ogg",

@@ -18,7 +18,7 @@ use mp3::Mp3Decoder;
 use ogg::OggPacketReader;
 use opus::OpusDecoder;
 use raw_pcm::{RawPcmDecoder, RawPcmEncoder, RawPcmFormat};
-use resample::StreamingResampler;
+use resample::{ResampleFilter, StreamingResampler};
 use vorbis::{VorbisDecoder, VorbisEncoder};
 use wav::{WavContainer, WavDecoder, WavWriter};
 use wavpack::{
@@ -73,6 +73,7 @@ pub(super) struct ConversionOptions {
     pub(super) valid_bits: Option<u16>,
     pub(super) raw: Option<RawPcmOptions>,
     pub(super) output_sample_rate: Option<u32>,
+    pub(super) resample_filter: ResampleFilter,
 }
 
 pub(super) type DsdInput = (
@@ -259,6 +260,7 @@ pub(super) fn convert_audio(
         valid_bits,
         raw,
         output_sample_rate,
+        resample_filter,
     } = options;
     let AudioInput {
         mut decoder,
@@ -304,7 +306,7 @@ pub(super) fn convert_audio(
         .map_err(|error| cli_audio_error(error.into(), &input))?
     };
     let mut resampler = (output_sample_rate != input_spec.sample_rate())
-        .then(|| StreamingResampler::new(input_spec, output_sample_rate))
+        .then(|| StreamingResampler::with_filter(input_spec, output_sample_rate, resample_filter))
         .transpose()
         .map_err(|error| cli_audio_error(AudioError::InvalidData(error.0), &input))?;
     let resampling = resampler.is_some();

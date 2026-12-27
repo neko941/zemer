@@ -60,22 +60,37 @@ impl SectionFilter {
     }
 }
 
+/// Runs up to four sections in each pass over the samples, since the
+/// processor can work on several sections of a cascade at once.
 fn run(sections: &[Section], state: &mut [[f64; 2]], samples: &mut [f64]) {
-    for (section, state) in sections.iter().zip(state) {
-        let Section {
-            b: [b0, b1, b2],
-            a: [a1, a2],
-        } = *section;
-        let [mut z0, mut z1] = *state;
-        for sample in samples.iter_mut() {
-            let x = *sample;
-            let y = b0 * x + z0;
-            z0 = b1 * x - a1 * y + z1;
-            z1 = b2 * x - a2 * y;
-            *sample = y;
-        }
-        *state = [z0, z1];
+    let (fours, rest) = sections.split_at(sections.len() / 4 * 4);
+    let (four_states, rest_states) = state.split_at_mut(fours.len());
+    for (sections, state) in fours.chunks_exact(4).zip(four_states.chunks_exact_mut(4)) {
+        pass::<4>(sections, state, samples);
     }
+    match rest.len() {
+        1 => pass::<1>(rest, rest_states, samples),
+        2 => pass::<2>(rest, rest_states, samples),
+        3 => pass::<3>(rest, rest_states, samples),
+        _ => {}
+    }
+}
+
+fn pass<const N: usize>(sections: &[Section], state: &mut [[f64; 2]], samples: &mut [f64]) {
+    let sections: [Section; N] = std::array::from_fn(|i| sections[i]);
+    let mut z: [[f64; 2]; N] = std::array::from_fn(|i| state[i]);
+    for sample in samples {
+        let mut x = *sample;
+        for (section, z) in sections.iter().zip(&mut z) {
+            let ([b0, b1, b2], [a1, a2]) = (section.b, section.a);
+            let y = b0 * x + z[0];
+            z[0] = b1 * x - a1 * y + z[1];
+            z[1] = b2 * x - a2 * y;
+            x = y;
+        }
+        *sample = x;
+    }
+    state.copy_from_slice(&z);
 }
 
 /// Samples added at each end by [`filter_zero_phase`]; the signal must be

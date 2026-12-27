@@ -7,6 +7,7 @@ use report::{
     iso_report_json, json_string, print_dsd_report, print_report, report_json, sample_format_name,
     zip_report_json,
 };
+use resample::ResampleFilter;
 use wav::WavContainer;
 use zemer_core::{AudioSpec, Metadata};
 
@@ -15,9 +16,12 @@ mod audio;
 mod bincue_cli;
 #[path = "../cue.rs"]
 mod cue_cli;
+mod filter;
 #[path = "../iso.rs"]
 mod iso_cli;
+mod loudness;
 mod metadata;
+mod midi;
 mod report;
 #[path = "../zip.rs"]
 mod zip_cli;
@@ -105,6 +109,8 @@ impl RawPcmArgs {
 enum CommandReport {
     Inspect(Report),
     InspectDsd(DsdReport),
+    InspectMidi(midi::MidiReport),
+    Loudness(loudness::LoudnessReport),
     Convert(Report, PathBuf),
     ConvertDsd(DsdReport, PathBuf),
     Cue(cue_cli::CueReport),
@@ -142,6 +148,22 @@ pub(super) fn run() -> ExitCode {
                 println!("{}", dsd_report_json(&report));
             } else {
                 print_dsd_report(&report);
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(CommandReport::InspectMidi(report)) => {
+            if json {
+                println!("{}", report.json());
+            } else {
+                report.print();
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(CommandReport::Loudness(report)) => {
+            if json {
+                println!("{}", report.json());
+            } else {
+                report.print();
             }
             ExitCode::SUCCESS
         }
@@ -306,6 +328,10 @@ fn command_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
     match command {
         "inspect" => inspect_args(args),
         "convert" => convert_args(args),
+        "loudness" => loudness::run(&args[1..]).map(CommandReport::Loudness),
+        "filter" => {
+            filter::run(&args[1..]).map(|(report, output)| CommandReport::Convert(report, output))
+        }
         "cue" => cue_cli::run(&args[1..])
             .map(CommandReport::Cue)
             .map_err(|message| CliError {
@@ -353,6 +379,9 @@ fn inspect_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
     let input = input.ok_or_else(usage_error)?;
     let raw = raw.finish()?;
     if raw.is_none() {
+        if let Some(report) = midi::inspect(&input)? {
+            return Ok(CommandReport::InspectMidi(report));
+        }
         if let Some((decoder, format, _, _, _)) = audio::open_dsd_decoder(&input)? {
             return audio::inspect_dsd(decoder, format, &input).map(CommandReport::InspectDsd);
         }
@@ -366,6 +395,7 @@ fn convert_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
     let mut bitrate = None;
     let mut valid_bits = None;
     let mut output_sample_rate = None;
+    let mut resample_filter = None;
     let mut raw = RawPcmArgs::default();
     let mut paths = Vec::new();
     let mut index = 1;
@@ -439,12 +469,23 @@ fn convert_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
                 return Err(usage_error());
             }
             index += 1;
+        } else if args[index] == "--resample-filter" {
+            index += 1;
+            let filter = match args.get(index).and_then(|arg| arg.to_str()) {
+                Some("smooth") => ResampleFilter::Smooth,
+                Some("sharp") => ResampleFilter::Sharp,
+                _ => return Err(usage_error()),
+            };
+            if resample_filter.replace(filter).is_some() {
+                return Err(usage_error());
+            }
+            index += 1;
         } else {
             paths.push(PathBuf::from(&args[index]));
             index += 1;
         }
     }
-    if paths.len() != 2 {
+    if paths.len() != 2 || (resample_filter.is_some() && output_sample_rate.is_none()) {
         return Err(usage_error());
     }
     let input = paths.remove(0);
@@ -546,6 +587,7 @@ fn convert_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
             valid_bits,
             raw,
             output_sample_rate,
+            resample_filter: resample_filter.unwrap_or_default(),
         },
     )?;
     Ok(CommandReport::Convert(report, output))
@@ -554,7 +596,7 @@ fn convert_args(args: &[std::ffi::OsString]) -> Result<CommandReport, CliError> 
 fn usage_error() -> CliError {
     CliError {
         kind: "usage",
-        message: "usage: zemer inspect [--json] [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] <input> | zemer convert --format <pcm_u8|pcm_i16|pcm_i24|pcm_i32|float32|float64|raw_u8|raw_s16le|raw_s16be|raw_s24le|raw_s24be|raw_s32le|raw_s32be|raw_f32le|raw_f32be|raw_f64le|raw_f64be|g711_alaw|g711_mulaw|wav_ima_adpcm|wav_ms_adpcm|aiff|aifc|aifc_sowt|au|au_alaw|au_mulaw|au_g721|au_g723_3|au_g723_5|aifc_alaw|aifc_mulaw|aifc_ima4|aifc_g726|aifc_dwvw|caf|caf_alaw|caf_mulaw|caf_ima4|flac|ogg_flac|vorbis|wavpack|dsf|dsdiff|dsdiff_dst> [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] [--output-sample-rate <Hz>] [--container <riff|rf64>] [--valid-bits <1..32 for AIFF/AIFC PCM; 2..32 for AIFC DWVW>] [--bitrate <24..9600 kbps for Vorbis/WavPack; 16|24|32|40 for AIFC G.726>] [--json] <input> <output> | zemer metadata edit ... | zemer cue split/create ... | zemer iso inspect/extract/create ... | zemer bincue inspect/extract/create ... | zemer zip list/test/extract/create ...".to_owned(),
+        message: "usage: zemer inspect [--json] [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] <input> | zemer convert --format <pcm_u8|pcm_i16|pcm_i24|pcm_i32|float32|float64|raw_u8|raw_s16le|raw_s16be|raw_s24le|raw_s24be|raw_s32le|raw_s32be|raw_f32le|raw_f32be|raw_f64le|raw_f64be|g711_alaw|g711_mulaw|wav_ima_adpcm|wav_ms_adpcm|aiff|aifc|aifc_sowt|au|au_alaw|au_mulaw|au_g721|au_g723_3|au_g723_5|aifc_alaw|aifc_mulaw|aifc_ima4|aifc_g726|aifc_dwvw|caf|caf_alaw|caf_mulaw|caf_ima4|flac|ogg_flac|vorbis|wavpack|dsf|dsdiff|dsdiff_dst> [--input-format <raw encoding> --sample-rate <Hz> --channels <count>] [--output-sample-rate <Hz> [--resample-filter <smooth|sharp>]] [--container <riff|rf64>] [--valid-bits <1..32 for AIFF/AIFC PCM; 2..32 for AIFC DWVW>] [--bitrate <24..9600 kbps for Vorbis/WavPack; 16|24|32|40 for AIFC G.726>] [--json] <input> <output> | zemer loudness [--json] <input> | zemer filter <--low-pass <Hz>|--high-pass <Hz>|--band-pass <low Hz> <high Hz>> [--order <1..24>] [--json] <input> <output.wav> | zemer metadata edit ... | zemer cue split/create ... | zemer iso inspect/extract/create ... | zemer bincue inspect/extract/create ... | zemer zip list/test/extract/create ...".to_owned(),
     }
 }
 

@@ -1,0 +1,13 @@
+[package]
+name = "zemer-loudness"
+description = "ITU-R BS.1770 loudness and true-peak meter for Zemer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+filter.workspace = true
+zemer-pcm.workspace = true
+resample.workspace = true
