@@ -2,3 +2,4 @@
 /docs-internal/
 /tmp/
 .agents/skills/ponytail/
+__pycache__/
