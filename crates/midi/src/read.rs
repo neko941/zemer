@@ -21,7 +21,7 @@ impl<'a> Reader<'a> {
         let mut value = 0;
         for _ in 0..4 {
             let byte = self.byte()?;
-            value = value << 7 | u32::from(byte & 0x7f);
+            value = (value << 7) | u32::from(byte & 0x7f);
             if byte < 0x80 {
                 return Ok(value);
             }

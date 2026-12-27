@@ -115,7 +115,7 @@ impl ChannelMessage {
             0xc => Self::ProgramChange { program: data[0] },
             0xd => Self::ChannelPressure { pressure: data[0] },
             _ => Self::PitchBend {
-                value: u16::from(second) << 7 | u16::from(data[0]),
+                value: (u16::from(second) << 7) | u16::from(data[0]),
             },
         })
     }
