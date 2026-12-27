@@ -22,8 +22,12 @@ Zemer covers:
   audio.
 * **Collections and discs:** CUE sheets, BIN/CUE and ISO 9660 images, and ZIP
   archives, with safe extraction.
+* **Measuring and shaping:** loudness and true peak after ITU-R BS.1770,
+  Butterworth filters and FFT convolution.
+* **MIDI:** reading and writing Standard MIDI Files.
 * **Conversion:** streaming sample-rate conversion in ``zemer-resample`` and a
   ``zemer`` command-line tool with JSON output.
+* **Other languages:** a C interface and a Python file in ``zemer-ffi``.
 
 Zemer is pure Rust and mostly clean-room: most formats are written from
 published specifications and original tests. A few parts are ported: the MP3
@@ -52,7 +56,10 @@ device or GUI code, so it runs without a display or sound card.
    cue
    iso9660
    zip
+   midi
+   loudness
    cli
+   python
    architecture
    api
 

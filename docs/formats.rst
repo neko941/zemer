@@ -188,6 +188,20 @@ DSDIFF / DFF
 
 Reads raw DSD across the full 1–65,535-channel DSDIFF ``CHNL`` field range and compressed DST (up to 64 channels at DSD64/128/256), validates optional frame CRCs, and writes raw DSD or compressed DST using a clean-room first-order predictor with valid mode-0 bypass fallback. Supports title, artist, general and typed comments, channel IDs, typed DIIN/MARK records, and audio/unknown-chunk-preserving metadata edits. All three complete 300-frame ``DST_02_02`` vectors pass bit-exactly; the first 10 frames of every available ISO vector also pass. Independent marker/DST interoperability coverage and patent/legal clearance remain open.
 
+Standard MIDI Files (.mid)
+--------------------------
+
+**Status:** Supported
+
+Reads and writes formats 0, 1 and 2 with ticks per quarter note or SMPTE time division. Channel messages, meta events and system exclusive data are kept, including meta events the library does not interpret. ``zemer inspect`` reports playing time, tempo, time signature and tracks. The events of 44 real and synthetic files match mido, and files written by both are the same byte for byte. MIDI holds notes and not sound, so it cannot be converted to audio. See :doc:`midi`.
+
+Loudness and filters
+--------------------
+
+**Status:** Supported
+
+Integrated, momentary and short-term loudness and four-times oversampled true peak after ITU-R BS.1770 for any audio input; Butterworth filters of order 1 to 24, zero-phase filtering and FFT convolution. The gated cases of EBU Tech 3341 pass, and results are compared with SciPy and pyloudnorm in CI on Linux and Windows. See :doc:`loudness`.
+
 WAVE details
 ------------
 
@@ -196,7 +210,7 @@ The WAV reader concatenates top-level ``data`` and ``LIST/wavl`` audio segments 
 Conversion details
 ------------------
 
-Conversion preserves supported RIFF INFO tags. It refuses to overwrite an existing output file and rounds integer quantization to the nearest sample. Explicit sample-rate conversion uses a streaming 32-tap windowed-sinc low-pass filter and is limited to rate ratios up to 64:1; its Float64 intermediate is converted to the selected output format, and integer conversion errors rather than clipping samples outside ``[-1, 1]``. Float input converted to native FLAC, Ogg-FLAC, or AIFF becomes 24-bit integer PCM; AIFC can retain IEEE float. No dither is applied.
+Conversion preserves supported RIFF INFO tags. It refuses to overwrite an existing output file and rounds integer quantization to the nearest sample. Explicit sample-rate conversion uses a streaming 32-tap windowed-sinc low-pass filter and is limited to rate ratios up to 64:1; ``--resample-filter sharp`` selects a longer Kaiser-windowed filter instead. The Float64 intermediate is converted to the selected output format, and integer conversion errors rather than clipping samples outside ``[-1, 1]``. Float input converted to native FLAC, Ogg-FLAC, or AIFF becomes 24-bit integer PCM; AIFC can retain IEEE float. No dither is applied.
 
 Known gaps and open work
 ------------------------
@@ -226,6 +240,8 @@ Codecs and containers
    frames, coupling channel elements, program config element layouts, ADTS
    frames with several raw blocks, CRC checking, seeking and encoding.
 -  **MP4:** codecs other than AAC (ALAC, Opus) and writing.
+-  **MIDI:** playing notes as sound, converting between file formats 0, 1 and 2,
+   RIFF-wrapped files (``.rmi``) and MIDI 2.0 clip files.
 -  **DSDIFF:** more DST conformance vectors (the ISO archive lacks the three
    ``DST_05`` vectors).
 
@@ -235,6 +251,9 @@ Library and CLI
 -  Channel mixing and dithering as explicit options; audio is never changed
    implicitly.
 -  Seeking and duration estimates for every format that allows them.
+-  Loudness normalization in ``convert``, loudness range (EBU Tech 3342), and
+   filter types other than Butterworth in the CLI.
+-  A Python package on PyPI; today the shared library is built from source.
 -  Reports of clipping, quantization, dropped metadata and lossy steps.
 -  Batch processing and progress reporting in the CLI.
 -  Parser fuzzing and benchmarks for streaming and conversion.

@@ -20,6 +20,41 @@ Crate ``zemer-resample``
   selected sample rate with a 32-tap windowed-sinc low-pass filter. Output is
   Float64 PCM, retains the input channel count and speaker mask, and is flushed
   with edge extension at end of stream. Rate ratios above 64:1 are rejected.
+  ``StreamingResampler::with_filter`` takes a ``ResampleFilter``: ``Smooth`` is
+  the filter above, and ``Sharp`` keeps more of the top octave.
+* ``SharpResampler`` and ``resample_sharp`` — the sharp filter on one channel of
+  ``f64`` samples, as a stream or in one call: a Kaiser-windowed polyphase filter
+  with ten zero crossings on each side and no delay.
+
+Crate ``zemer-filter``
+----------------------
+
+* ``butterworth`` — low-pass, high-pass or band-pass (``Band``) of order 1 to 24
+  as a list of second-order ``Section`` values.
+* ``SectionFilter`` — runs sections over any number of channels, block by block.
+* ``filter_zero_phase`` — runs sections forwards and backwards over a complete
+  signal, with odd extension at the ends.
+* ``frequency_response`` — complex gain at chosen frequencies.
+* ``convolve`` — the first samples of a signal convolved with an impulse
+  response, by overlap-add FFT.
+
+Crate ``zemer-loudness``
+------------------------
+
+* ``LoudnessMeter`` — takes PCM blocks and returns ``Loudness``: integrated,
+  highest momentary and short-term loudness, and true peak.
+* ``integrated_loudness`` and ``true_peak`` — the same for channels in memory.
+* ``channel_weights`` — BS.1770 channel weights for a WAVE speaker mask.
+* ``k_weighting`` — the K-weighting filter for a sample rate.
+
+Crate ``zemer-midi``
+--------------------
+
+* ``MidiFile`` — ``parse`` and ``to_bytes`` for formats 0, 1 and 2.
+* ``Event``, ``EventKind`` and ``ChannelMessage`` — a channel message, meta event
+  or system exclusive data with its delta time.
+* ``TempoMap`` — seconds for a tick, across tempo changes.
+* ``merge_tracks`` — the events of all tracks in time order.
 
 Crate ``zemer-raw-pcm``
 -----------------------

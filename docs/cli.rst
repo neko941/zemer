@@ -150,6 +150,8 @@ resampling; channel count and speaker mask remain unchanged. Resampling accepts
 rate ratios up to 64:1. It does not remix channels.
 Integer conversion rounds to the nearest sample without dithering. Float to
 integer conversion fails for non-finite values or samples outside ``[-1, 1]``.
+``--resample-filter sharp`` selects a longer filter that keeps more of the top
+octave; ``smooth`` is the default.
 Float input converted to native FLAC, Ogg-FLAC, or AIFF uses 24-bit integer
 PCM; choose AIFC to preserve IEEE float samples.
 G.711 output accepts the same explicit format choices and converts to 16-bit
@@ -165,6 +167,21 @@ partial final octet. ``--format dsdiff`` writes raw DSDIFF; ``--format
 dsdiff_dst`` writes compressed DST frames when the first-order predictor
 reduces the frame and uses the specified mode-0 bypass otherwise. The CLI
 does not convert between DSD and PCM.
+
+Loudness, filters and MIDI
+--------------------------
+
+.. code-block:: console
+
+   zemer loudness --json input.wav
+   zemer filter --high-pass 80 --order 4 --json input.wav output.wav
+   zemer inspect --json song.mid
+
+``loudness`` reports integrated, highest momentary and highest short-term
+loudness in LUFS and the true peak in dBTP, with ``null`` in JSON for silence.
+``filter`` takes one of ``--low-pass <Hz>``, ``--high-pass <Hz>`` and
+``--band-pass <low Hz> <high Hz>`` with an optional ``--order`` (2 unless given)
+and writes a new 32-bit float WAVE file. See :doc:`loudness` and :doc:`midi`.
 
 Metadata editing
 ----------------

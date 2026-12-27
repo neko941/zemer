@@ -49,6 +49,7 @@ Linux.
 | BIN/CUE disc images | ✓ | ✓ | Supported |
 | ISO 9660 images, with Joliet | ✓ | ✓ | Supported |
 | ZIP archives, stored and deflated, with ZIP64 | ✓ | ✓ | Supported |
+| Standard MIDI Files, formats 0 to 2 | ✓ | ✓ | Supported |
 
 Partial means the listed profiles work and some others of the format do not.
 The [format support page](docs/formats.rst) in the docs gives the details for
@@ -78,6 +79,15 @@ zemer convert --format pcm_i16 song.m4a song.wav
 zemer convert --format flac --output-sample-rate 48000 input.wav output.flac
 zemer convert --format vorbis --bitrate 192 input.wav output.ogg
 zemer convert --format dsdiff_dst input.dsf output.dff
+```
+
+Measure loudness and true peak (ITU-R BS.1770), filter audio, and inspect MIDI
+files:
+
+```sh
+zemer loudness song.flac
+zemer filter --high-pass 80 input.wav output.wav
+zemer inspect song.mid
 ```
 
 Edit tags without touching the encoded audio:
@@ -127,6 +137,10 @@ while let Some(block) = decoder.read_frames(4096)? {
 # Ok::<(), zemer_core::AudioError>(())
 ```
 
+Python and C programs can call the filters, resampler, loudness meter, WAVE and
+MIDI code through [`crates/ffi`](crates/ffi/); see the
+[C and Python page](docs/python.rst).
+
 ### Workspace crates
 
 Apart from the `zemer` command-line tool, each package name is `zemer-`
@@ -139,7 +153,11 @@ followed by the crate name shown, such as `zemer-wav`; use that name in
 | [`pcm`](crates/pcm/) | `zemer_pcm` | PCM sample formats, buffers and conversion |
 | [`dsd`](crates/dsd/) | `zemer_dsd` | Native DSD buffers and stream specification |
 | [`metadata`](crates/metadata/) | `zemer_metadata` | Format-independent tags and embedded pictures |
-| [`resample`](crates/resample/) | `zemer_resample` | Streaming windowed-sinc sample-rate conversion |
+| [`resample`](crates/resample/) | `zemer_resample` | Streaming windowed-sinc sample-rate conversion, with a sharper setting |
+| [`filter`](crates/filter/) | `filter` | Butterworth filters, zero-phase filtering and FFT convolution |
+| [`loudness`](crates/loudness/) | `loudness` | Loudness and true peak after ITU-R BS.1770 |
+| [`midi`](crates/midi/) | `midi` | Standard MIDI Files and tempo maps |
+| [`ffi`](crates/ffi/) | | Shared library with a C interface, and its Python file |
 | [`wav`](crates/wav/) | `wav` | RIFF/WAVE and RF64 |
 | [`aiff`](crates/aiff/) | `aiff` | AIFF and AIFF-C |
 | [`au`](crates/au/) | `au` | Sun/NeXT AU |
@@ -192,7 +210,9 @@ cargo test --workspace
 ```
 
 CI runs these checks on Linux and Windows with the latest stable Rust, and on
-Linux with Rust 1.85. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+Linux with Rust 1.85. It also compares filters, loudness, resampling, WAVE and
+MIDI with the Python libraries people use for them
+(`python tests/scripts/compare_python.py`). See [CONTRIBUTING.md](CONTRIBUTING.md) for the
 clean-room rules and what a new format needs.
 
 ## Where the code comes from

@@ -25,7 +25,11 @@ what a new format needs before it is called supported.
   `zemer-core`.
 - Decoder and encoder traits belong in `zemer-core`, sample types and
   sample-format conversion in `zemer-pcm`, sample-rate conversion in
-  `zemer-resample`, and the shared tag model in `zemer-metadata`.
+  `zemer-resample`, filters in `zemer-filter`, loudness in `zemer-loudness`, and
+  the shared tag model in `zemer-metadata`.
+- `unsafe` code is allowed only in `crates/ffi`, the C interface. A change to one
+  of its functions needs a new `ABI_VERSION`, and the same change in
+  `include/zemer.h` and `python/zemer_ffi.py`.
 - Format parsing and the mapping of its tags to shared metadata stay in the
   format crate.
 - The `zemer` CLI only wires crates together. Its code is under
@@ -66,6 +70,14 @@ the latest stable Rust, and on Linux with the minimum supported Rust (1.85):
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+```
+
+After a change to filters, resampling, loudness, WAVE, MIDI or the C interface,
+also run the comparison with the Python libraries (Python 3.12 or later). It
+prints a table and ends with `RESULT: PASS`:
+
+```sh
+python tests/scripts/compare_python.py
 ```
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),

@@ -8,6 +8,13 @@ writers:
   sample-format conversion.
 * ``zemer-resample`` provides streaming windowed-sinc sample-rate conversion
   over shared PCM blocks without depending on a file format.
+* ``zemer-filter`` designs and runs filters on plain ``f64`` samples and depends
+  on nothing. ``zemer-loudness`` builds on it and on ``zemer-resample`` to
+  measure loudness and true peak.
+* ``zemer-midi`` reads and writes MIDI files. They hold events and not audio, so
+  it does not use the decoder traits.
+* ``zemer-ffi`` is a thin C interface over the crates above and ``wav``, with a
+  Python file that calls it. It holds all the ``unsafe`` code of the workspace.
 * ``zemer-metadata`` defines format-independent tags and embedded-picture
   values shared by format crates.
 * ``zemer-id3`` shares bounded ID3v2 text/picture parsing and rewriting between
